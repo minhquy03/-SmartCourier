@@ -10,7 +10,7 @@ services:
   - type: web
     name: smartcourier-web
     runtime: node
-    plan: starter
+    plan: 0.5c-512mb
     region: singapore
     buildCommand: npm ci
     preDeployCommand: npm run db:migrate
