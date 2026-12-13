@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCourier | Shared Component Preview</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="./style.css" rel="stylesheet">
+    <style>
+        .preview-shell { width: min(100% - 32px, 1180px); margin: 32px auto 72px; }
+        .preview-section { margin-top: 32px; }
+        .preview-section > h2 { margin-bottom: 16px; color: var(--color-text-primary); font-size: var(--font-size-section); }
+        .preview-row, .preview-toast-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        .preview-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+        .preview-form .full-width { grid-column: 1 / -1; }
+        @media (max-width: 767.98px) {
+            .preview-shell { width: min(100% - 24px, 1180px); margin-top: 16px; }
+            .preview-form { grid-template-columns: minmax(0, 1fr); }
+            .preview-form .full-width { grid-column: auto; }
+        }
+    </style>
+</head>
+<body>
+    <main class="preview-shell">
+        <header>
+            <h1 class="topbar-title">Shared component preview</h1>
+            <p class="form-help">Development preview only. Examples here do not modify SmartCourier parcel data.</p>
+        </header>
+
+        <section class="preview-section" aria-labelledby="buttonExamples">
+            <h2 id="buttonExamples">Buttons</h2>
+            <div class="preview-row">
+                <button type="button" class="sc-btn sc-btn--primary">Primary</button>
+                <button type="button" class="sc-btn sc-btn--secondary">Secondary</button>
+                <button type="button" class="sc-btn sc-btn--outline">Outline</button>
+                <button type="button" class="sc-btn sc-btn--danger">Danger</button>
+                <button type="button" class="sc-btn sc-btn--ghost">Ghost</button>
+                <button type="button" class="sc-btn sc-btn--icon" aria-label="More options"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+                <button type="button" class="sc-btn sc-btn--secondary" disabled>Disabled</button>
+            </div>
+        </section>
+
+        <section class="preview-section" aria-labelledby="cardExamples">
+            <h2 id="cardExamples">Cards</h2>
+            <div class="row g-3">
+                <div class="col-md-4"><article class="metric-card"><p class="form-help">Metric card</p><h3 class="sc-card__title">Example metric</h3><p class="sc-card__description">Reusable metric content.</p></article></div>
+                <div class="col-md-4"><article class="content-card"><header class="sc-card__header"><h3 class="sc-card__title">Content card</h3><i class="bi bi-box-seam" aria-hidden="true"></i></header><p class="sc-card__description">General module content.</p></article></div>
+                <div class="col-md-4"><article class="summary-card"><header class="summary-card__header"><h3 class="sc-card__title">Summary card</h3></header><p class="sc-card__description">Grouped information.</p></article></div>
+            </div>
+        </section>
+
+        <section class="preview-section" aria-labelledby="formExamples">
+            <h2 id="formExamples">Form states</h2>
+            <form class="content-card preview-form" novalidate>
+                <div><label class="field-label required-indicator" for="previewText">Text input</label><input class="form-control" id="previewText" type="text" placeholder="Enter a value" required></div>
+                <div><label class="field-label" for="previewSearch">Search</label><input class="form-control" id="previewSearch" type="search" placeholder="Search examples"></div>
+                <div><label class="field-label" for="previewSelect">Select</label><select class="form-select" id="previewSelect"><option>Choose an option</option><option>Example option</option></select></div>
+                <div><label class="field-label" for="previewDisabled">Disabled</label><input class="form-control" id="previewDisabled" disabled value="Unavailable in this example"></div>
+                <div><label class="field-label" for="previewError">Error state</label><input class="form-control is-invalid" id="previewError" aria-invalid="true" aria-describedby="previewErrorText"><span class="field-error" id="previewErrorText">Enter a valid value.</span></div>
+                <div><label class="field-label" for="previewSuccess">Success state</label><input class="form-control is-valid" id="previewSuccess" aria-invalid="false" value="Validated"><span class="field-success">This value is valid.</span></div>
+                <div class="full-width"><label class="field-label" for="previewTextarea">Notes</label><textarea class="form-control" id="previewTextarea" placeholder="Optional notes"></textarea><span class="field-help">Supporting guidance for a field.</span></div>
+            </form>
+        </section>
+
+        <section class="preview-section" aria-labelledby="tableExamples">
+            <h2 id="tableExamples">Table and statuses</h2>
+            <div class="content-card table-responsive" role="region" aria-label="Component table example" tabindex="0">
+                <table class="table sc-table">
+                    <thead><tr><th scope="col">Reference</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Assigned to</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                        <tr><td>Example 01</td><td>Recipient example</td><td>Destination example</td><td>Driver example</td><td><span class="status-badge status-pending">Pending</span></td><td><div class="table-actions"><button class="sc-btn sc-btn--icon" aria-label="View pending example"><i class="bi bi-eye" aria-hidden="true"></i></button></div></td></tr>
+                        <tr><td>Example 02</td><td>Recipient example</td><td>Destination example</td><td>Driver example</td><td><span class="status-badge status-in-transit">In Transit</span></td><td>—</td></tr>
+                        <tr><td>Example 03</td><td>Recipient example</td><td>Destination example</td><td>Driver example</td><td><span class="status-badge status-delivered">Delivered</span></td><td>—</td></tr>
+                        <tr><td>Example 04</td><td>Recipient example</td><td>Destination example</td><td>Driver example</td><td><span class="status-badge status-failed">Failed</span></td><td>—</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="table-empty-state"><h3>Empty table state</h3><p>No example rows match this filter.</p></div>
+        </section>
+
+        <section class="preview-section" aria-labelledby="toastExamples">
+            <h2 id="toastExamples">Toast feedback</h2>
+            <div class="preview-toast-actions">
+                <button type="button" class="sc-btn sc-btn--secondary" data-toast="success">Success</button>
+                <button type="button" class="sc-btn sc-btn--secondary" data-toast="error">Error</button>
+                <button type="button" class="sc-btn sc-btn--secondary" data-toast="warning">Warning</button>
+                <button type="button" class="sc-btn sc-btn--secondary" data-toast="info">Information</button>
+            </div>
+        </section>
+    </main>
+    <div class="toast-region" id="toastRegion" aria-label="Notifications"></div>
+    <script src="./ui.js"></script>
+    <script>
+        document.querySelectorAll('[data-toast]').forEach(button => {
+            button.addEventListener('click', () => {
+                const type = button.dataset.toast;
+                const label = type === 'info' ? 'Information' : `${type[0].toUpperCase()}${type.slice(1)}`;
+                showToast(`${label} feedback example.`, type);
+            });
+        });
+    </script>
+</body>
+</html>

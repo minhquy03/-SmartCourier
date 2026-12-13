@@ -1,0 +1,18 @@
+.auth-page { min-height: 100vh; background: var(--color-background); }
+.auth-layout { width: min(100% - 32px, 440px); min-height: 100vh; margin: 0 auto; display: flex; flex-direction: column; justify-content: center; padding: 40px 0 24px; }
+.auth-brand { display: inline-flex; align-items: center; gap: 12px; margin: 0 auto 28px; color: var(--color-text-primary); text-decoration: none; }
+.auth-brand-mark { width: 44px; height: 44px; display: grid; place-items: center; color: #fff; background: var(--color-primary); border-radius: 12px; font-size: 22px; }
+.auth-brand strong, .auth-brand small { display: block; }
+.auth-brand strong { font-size: 19px; letter-spacing: -.03em; }
+.auth-brand small { color: var(--color-text-muted); font-size: 10px; font-weight: 700; letter-spacing: .13em; }
+.auth-card { padding: clamp(22px, 5vw, 32px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
+.auth-card-heading { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 26px; }
+.auth-icon { width: 42px; height: 42px; flex: 0 0 auto; display: grid; place-items: center; color: var(--color-primary); background: var(--color-primary-soft); border-radius: 11px; font-size: 20px; }
+.auth-card h1 { margin: 0 0 5px; font-size: 22px; line-height: 1.25; font-weight: 700; }
+.auth-card-heading p, .auth-footnote { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
+.auth-card .form-control { min-height: 46px; }
+.auth-submit { width: 100%; min-height: 46px; justify-content: center; gap: 10px; margin-top: 4px; }
+.auth-message { padding: 10px 12px; color: var(--status-failed-text); background: var(--status-failed-bg); border: 1px solid var(--status-failed-bg); border-radius: 8px; font-size: 14px; }
+.auth-footnote { margin-top: 20px; font-size: 12px; line-height: 1.5; }
+.auth-footer { margin-top: 24px; color: var(--color-text-muted); text-align: center; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .auth-page *, .auth-page *::before, .auth-page *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; } }

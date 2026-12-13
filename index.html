@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
     <title>SmartCourier Cloud | Admin Dashboard</title>
 
@@ -22,12 +22,16 @@
     <link rel="stylesheet" href="./style.css">
 </head>
 
-<body>
+<body class="dashboard-active">
+
+<a class="skip-link" href="#mainContent">Skip to main content</a>
 
 <div class="app-container">
 
+    <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Close navigation menu" hidden></button>
+
     <!-- SIDEBAR -->
-    <aside class="sidebar" id="sidebar">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
 
         <div class="brand">
             <div class="brand-icon">
@@ -38,39 +42,43 @@
                 <h4>SmartCourier</h4>
                 <small>CLOUD SYSTEM</small>
             </div>
+
+            <button class="sidebar-close" id="sidebarClose" type="button" aria-label="Close navigation menu">
+                <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </button>
         </div>
 
         <div class="menu-heading">MAIN MENU</div>
 
-        <nav class="sidebar-menu">
+        <nav class="sidebar-menu" aria-label="Main navigation">
 
-            <button class="nav-link active" data-page="dashboard">
-                <i class="bi bi-grid-1x2-fill"></i>
+            <button class="nav-link active" type="button" data-page="dashboard" aria-current="page">
+                <i class="bi bi-grid-1x2-fill" aria-hidden="true"></i>
                 <span>Dashboard</span>
             </button>
 
-            <button class="nav-link" data-page="parcels">
-                <i class="bi bi-box-seam"></i>
+            <button class="nav-link" type="button" data-page="parcels">
+                <i class="bi bi-box-seam" aria-hidden="true"></i>
                 <span>Parcel Management</span>
             </button>
 
-            <button class="nav-link" data-page="dispatcher">
-                <i class="bi bi-diagram-3"></i>
+            <button class="nav-link" type="button" data-page="dispatcher">
+                <i class="bi bi-diagram-3" aria-hidden="true"></i>
                 <span>Dispatcher</span>
             </button>
 
-            <button class="nav-link" data-page="drivers">
-                <i class="bi bi-person-badge"></i>
+            <button class="nav-link" type="button" data-page="drivers">
+                <i class="bi bi-person-badge" aria-hidden="true"></i>
                 <span>Driver Management</span>
             </button>
 
-            <button class="nav-link" data-page="tracking">
-                <i class="bi bi-geo-alt"></i>
+            <button class="nav-link" type="button" data-page="tracking">
+                <i class="bi bi-geo-alt" aria-hidden="true"></i>
                 <span>Customer Tracking</span>
             </button>
 
-            <button class="nav-link" data-page="reports">
-                <i class="bi bi-bar-chart"></i>
+            <button class="nav-link" type="button" data-page="reports">
+                <i class="bi bi-bar-chart" aria-hidden="true"></i>
                 <span>Delivery Reports</span>
             </button>
 
@@ -91,19 +99,19 @@
 
 
     <!-- MAIN CONTENT -->
-    <main class="main-content">
+    <main class="main-content dashboard-active" id="mainContent" tabindex="-1">
 
         <!-- TOPBAR -->
         <header class="topbar">
 
             <div class="d-flex align-items-center gap-3">
 
-                <button class="menu-toggle" id="menuToggle">
-                    <i class="bi bi-list"></i>
+                <button class="menu-toggle" id="menuToggle" type="button" aria-controls="sidebar" aria-expanded="false" aria-label="Open navigation menu">
+                    <i class="bi bi-list" aria-hidden="true"></i>
                 </button>
 
                 <div>
-                    <h5 id="pageTitle">Dashboard</h5>
+                    <h1 class="topbar-title" id="pageTitle" tabindex="-1">Dashboard</h1>
                     <small>Welcome back, Admin!</small>
                 </div>
 
@@ -116,12 +124,12 @@
                     <span id="todayDate"></span>
                 </div>
 
-                <div class="notification-icon">
-                    <i class="bi bi-bell"></i>
-                    <span></span>
-                </div>
+                <span class="demo-indicator"><span class="demo-indicator-dot" aria-hidden="true"></span>Demo data</span>
 
                 <div class="top-avatar">A</div>
+                <button class="sc-btn sc-btn--ghost" id="logoutButton" type="button" aria-label="Sign out of Admin Portal">
+                    <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Sign out</span>
+                </button>
 
             </div>
 
@@ -129,272 +137,240 @@
 
 
         <!-- DASHBOARD PAGE -->
-        <section class="page-section active" id="dashboardPage">
+        <section class="page-section active" id="dashboardPage" aria-labelledby="dashboardHeading">
 
-            <div class="page-heading">
+            <div class="page-heading dashboard-page-heading">
                 <div>
-                    <h3>Dashboard Overview</h3>
-                    <p>Monitor your courier operations and deliveries.</p>
+                    <h2 id="dashboardHeading">Dashboard Overview</h2>
+                    <p>Monitor your delivery operations and current parcel status.</p>
                 </div>
 
-                <button class="primary-btn" id="goToParcels">
-                    <i class="bi bi-plus-lg"></i>
-                    Add New Parcel
-                </button>
+                <div class="dashboard-quick-actions" role="group" aria-label="Dashboard quick actions">
+                    <button class="secondary-btn" id="goToDispatcher" type="button">
+                        <i class="bi bi-person-plus" aria-hidden="true"></i>
+                        Assign Driver
+                    </button>
+                    <button class="primary-btn" id="goToParcels" type="button">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                        Create Parcel
+                    </button>
+                </div>
             </div>
 
-
-            <!-- STATISTICS -->
-            <div class="row g-3 stats-row">
-
-                <div class="col-xl-3 col-md-6">
-                    <div class="stat-card">
+            <div class="row g-3 stats-row dashboard-kpi-row" role="group" aria-label="Delivery metrics">
+                <div class="col-6 col-xl-3">
+                    <article class="metric-card stat-card dashboard-kpi">
                         <div class="stat-top">
-                            <span>Total Parcels</span>
-                            <div class="stat-icon blue">
-                                <i class="bi bi-box-seam"></i>
-                            </div>
+                            <span>Total Deliveries</span>
+                            <span class="stat-icon blue" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
                         </div>
-
-                        <h2 id="totalParcels">0</h2>
-                        <small>All registered parcels</small>
-                    </div>
+                        <p class="dashboard-kpi-value" id="totalParcels">0</p>
+                        <p class="dashboard-kpi-help">All parcel records</p>
+                    </article>
                 </div>
 
-
-                <div class="col-xl-3 col-md-6">
-                    <div class="stat-card">
+                <div class="col-6 col-xl-3">
+                    <article class="metric-card stat-card dashboard-kpi">
                         <div class="stat-top">
-                            <span>Delivered</span>
-                            <div class="stat-icon green">
-                                <i class="bi bi-check-circle"></i>
-                            </div>
+                            <span>Delivered Orders</span>
+                            <span class="stat-icon green" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
                         </div>
-
-                        <h2 id="deliveredParcels">0</h2>
-                        <small>Successfully delivered</small>
-                    </div>
+                        <p class="dashboard-kpi-value" id="deliveredParcels">0</p>
+                        <p class="dashboard-kpi-help">Successfully completed</p>
+                    </article>
                 </div>
 
-
-                <div class="col-xl-3 col-md-6">
-                    <div class="stat-card">
+                <div class="col-6 col-xl-3">
+                    <article class="metric-card stat-card dashboard-kpi">
                         <div class="stat-top">
-                            <span>Pending</span>
-                            <div class="stat-icon orange">
-                                <i class="bi bi-clock"></i>
-                            </div>
+                            <span>Failed Deliveries</span>
+                            <span class="stat-icon red" aria-hidden="true"><i class="bi bi-x-circle"></i></span>
                         </div>
-
-                        <h2 id="pendingParcels">0</h2>
-                        <small>Waiting for delivery</small>
-                    </div>
+                        <p class="dashboard-kpi-value" id="failedParcels">0</p>
+                        <p class="dashboard-kpi-help">Marked as failed</p>
+                    </article>
                 </div>
 
-
-                <div class="col-xl-3 col-md-6">
-                    <div class="stat-card">
+                <div class="col-6 col-xl-3">
+                    <article class="metric-card stat-card dashboard-kpi">
                         <div class="stat-top">
-                            <span>Failed</span>
-                            <div class="stat-icon red">
-                                <i class="bi bi-x-circle"></i>
-                            </div>
+                            <span>Delayed Deliveries</span>
+                            <span class="stat-icon blue" aria-hidden="true"><i class="bi bi-clock-history"></i></span>
                         </div>
-
-                        <h2 id="failedParcels">0</h2>
-                        <small>Unsuccessful deliveries</small>
-                    </div>
+                        <p class="dashboard-kpi-value" id="delayedParcels">—</p>
+                        <p class="dashboard-kpi-help" id="delayedParcelsHelp">ETA data is not available</p>
+                    </article>
                 </div>
-
             </div>
 
-
-            <!-- CHART AND DRIVER CARD -->
-            <div class="row g-3 mt-2">
-
-                <div class="col-lg-8">
-
-                    <div class="content-card chart-card">
-
+            <div class="row g-3 mt-1 dashboard-insights-row">
+                <div class="col-12 col-lg-7">
+                    <article class="content-card dashboard-chart-card">
                         <div class="card-heading">
                             <div>
-                                <h5>Delivery Performance</h5>
-                                <p>Parcel delivery overview</p>
+                                <h3>Delivery Status Distribution</h3>
+                                <p>Current parcel records by status</p>
                             </div>
-
-                            <span class="chart-label">Demo Data</span>
+                            <span class="chart-label">Current data</span>
                         </div>
 
-                        <div class="chart-container">
-                            <canvas id="deliveryChart"></canvas>
+                        <div class="chart-container dashboard-chart-container" id="deliveryChartRegion">
+                            <canvas id="deliveryChart" role="img" aria-label="Delivery status distribution chart" aria-describedby="deliveryChartDescription"></canvas>
                         </div>
-
-                    </div>
-
+                        <p class="visually-hidden" id="deliveryChartDescription"></p>
+                        <div class="empty-state dashboard-chart-empty" id="deliveryChartEmpty" hidden>
+                            <i class="bi bi-inbox" aria-hidden="true"></i>
+                            <h3>No parcel data yet</h3>
+                            <p>Register a parcel to see the status distribution.</p>
+                        </div>
+                    </article>
                 </div>
 
-
-                <div class="col-lg-4">
-
-                    <div class="content-card driver-summary">
-
-                        <h5>Delivery Summary</h5>
-                        <p>Current parcel distribution</p>
-
-                        <div class="summary-item">
-                            <span>Delivered</span>
-                            <strong id="summaryDelivered">0</strong>
-                        </div>
-
-                        <div class="progress mb-3">
-                            <div class="progress-bar bg-success"
-                                 id="deliveredProgress"
-                                 style="width:0%">
+                <div class="col-12 col-lg-5">
+                    <article class="content-card dashboard-success-card">
+                        <div class="card-heading">
+                            <div>
+                                <h3>Delivery Success Rate</h3>
+                                <p>Based on completed delivery outcomes</p>
                             </div>
+                            <span class="success-rate-icon" aria-hidden="true"><i class="bi bi-check2-circle"></i></span>
                         </div>
 
-
-                        <div class="summary-item">
-                            <span>Pending</span>
-                            <strong id="summaryPending">0</strong>
+                        <p class="dashboard-success-value" id="deliverySuccessRate">—</p>
+                        <p class="dashboard-success-caption" id="deliverySuccessCaption">No completed delivery outcomes yet.</p>
+                        <div class="progress dashboard-success-progress" id="successRateProgress" role="progressbar" aria-label="Delivery success rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+                            <div class="progress-bar" id="successRateProgressBar"></div>
                         </div>
 
-                        <div class="progress mb-3">
-                            <div class="progress-bar bg-warning"
-                                 id="pendingProgress"
-                                 style="width:0%">
-                            </div>
+                        <div class="dashboard-success-breakdown" role="group" aria-label="Success rate calculation">
+                            <div><span>Delivered</span><strong id="successDeliveredCount">0</strong></div>
+                            <div><span>Failed</span><strong id="successFailedCount">0</strong></div>
+                            <div><span>Resolved total</span><strong id="successResolvedCount">0</strong></div>
                         </div>
-
-
-                        <div class="summary-item">
-                            <span>Failed</span>
-                            <strong id="summaryFailed">0</strong>
-                        </div>
-
-                        <div class="progress">
-                            <div class="progress-bar bg-danger"
-                                 id="failedProgress"
-                                 style="width:0%">
-                            </div>
-                        </div>
-
-                    </div>
-
+                        <p class="dashboard-formula">Delivered ÷ (Delivered + Failed). Pending and Out for Delivery parcels are excluded.</p>
+                    </article>
                 </div>
-
             </div>
 
-
-            <!-- RECENT PARCELS -->
-            <div class="content-card mt-4">
-
+            <article class="content-card dashboard-recent-card">
                 <div class="card-heading">
                     <div>
-                        <h5>Recent Parcels</h5>
-                        <p>Latest registered parcels</p>
+                        <h3>Recent Deliveries</h3>
+                        <p>Latest parcel records, across all statuses</p>
                     </div>
-
-                    <button class="text-btn" id="viewAllParcels">
-                        View All <i class="bi bi-arrow-right"></i>
+                    <button class="text-btn" id="viewAllParcels" type="button">
+                        View All Parcels <i class="bi bi-arrow-right" aria-hidden="true"></i>
                     </button>
                 </div>
 
-                <div class="table-responsive">
-
-                    <table class="table custom-table">
-
+                <div class="table-responsive dashboard-recent-table-wrap" role="region" aria-label="Recent deliveries" tabindex="0">
+                    <table class="table custom-table dashboard-recent-table">
                         <thead>
                             <tr>
-                                <th>Tracking ID</th>
-                                <th>Customer</th>
-                                <th>Destination</th>
-                                <th>Driver</th>
-                                <th>Status</th>
+                                <th scope="col">Tracking ID</th>
+                                <th scope="col">Recipient</th>
+                                <th scope="col">Destination</th>
+                                <th scope="col">Assigned Driver</th>
+                                <th scope="col">Delivery Status</th>
+                                <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                         </thead>
-
                         <tbody id="recentParcelTable"></tbody>
-
                     </table>
-
                 </div>
-
-            </div>
+            </article>
 
         </section>
 
 
         <!-- PARCEL MANAGEMENT PAGE -->
-        <section class="page-section" id="parcelsPage">
+        <section class="page-section" id="parcelsPage" aria-labelledby="parcelsHeading">
 
             <div class="page-heading">
                 <div>
-                    <h3>Parcel Management</h3>
-                    <p>Register and manage all courier parcels.</p>
+                    <h2 id="parcelsHeading">Parcel Management</h2>
+                    <p>Register, find, and update parcel records.</p>
                 </div>
             </div>
 
 
             <!-- ADD PARCEL FORM -->
-            <div class="content-card mb-4">
+            <div class="content-card parcel-editor-card mb-4" id="parcelEditorCard">
 
                 <div class="card-heading">
                     <div>
-                        <h5>Register New Parcel</h5>
-                        <p>Enter the parcel information below.</p>
+                        <h3 id="parcelFormHeading">Register New Parcel</h3>
+                        <p id="parcelFormDescription">Add the recipient and delivery details.</p>
                     </div>
 
-                    <i class="bi bi-box-seam form-heading-icon"></i>
+                    <i class="bi bi-box-seam form-heading-icon" aria-hidden="true"></i>
+                </div>
+
+                <div class="parcel-tracking-link-panel" id="parcelTrackingLinkPanel" hidden role="status" aria-live="polite">
+                    <div><strong>Customer tracking link</strong><a id="parcelTrackingLink" href="#" target="_blank" rel="noopener noreferrer"></a></div>
+                    <button class="sc-btn sc-btn--secondary" id="copyParcelTrackingLink" type="button"><i class="bi bi-clipboard" aria-hidden="true"></i>Copy link</button>
                 </div>
 
 
-                <form id="parcelForm">
+                <form id="parcelForm" aria-labelledby="parcelFormHeading" novalidate>
 
                     <div class="row g-3">
 
                         <div class="col-md-6">
-                            <label>Tracking ID</label>
+                            <label class="form-label" for="trackingId">Tracking ID <span class="required-indicator" aria-hidden="true"></span></label>
                             <input type="text"
                                    class="form-control"
                                    id="trackingId"
                                    placeholder="Example: SC1001"
-                                   required>
+                                   maxlength="50"
+                                   autocomplete="off"
+                                   required
+                                   aria-describedby="trackingIdHelp">
+                            <small class="form-help" id="trackingIdHelp">Use a unique ID to find and track this parcel.</small>
                         </div>
 
 
                         <div class="col-md-6">
-                            <label>Customer Name</label>
+                            <label class="form-label" for="customerName">Recipient Name <span class="required-indicator" aria-hidden="true"></span></label>
                             <input type="text"
                                    class="form-control"
                                    id="customerName"
-                                   placeholder="Enter customer name"
+                                   placeholder="Enter recipient name"
+                                   maxlength="100"
                                    required>
                         </div>
 
 
                         <div class="col-md-6">
-                            <label>Phone Number</label>
-                            <input type="text"
+                            <label class="form-label" for="customerPhone">Phone Number <span class="required-indicator" aria-hidden="true"></span></label>
+                            <input type="tel"
                                    class="form-control"
                                    id="customerPhone"
                                    placeholder="Demo phone number"
+                                   maxlength="30"
                                    required>
                         </div>
 
 
                         <div class="col-md-6">
-                            <label>Destination</label>
+                            <label class="form-label" for="destination">Destination <span class="required-indicator" aria-hidden="true"></span></label>
                             <input type="text"
                                    class="form-control"
                                    id="destination"
                                    placeholder="Enter destination"
+                                   maxlength="160"
                                    required>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label" for="estimatedDeliveryAt">Estimated delivery</label>
+                            <input class="form-control" id="estimatedDeliveryAt" type="datetime-local" aria-describedby="estimatedDeliveryHelp">
+                            <small class="form-help" id="estimatedDeliveryHelp">Optional. Used for overdue and late-delivery reporting.</small>
                         </div>
 
 
                         <div class="col-md-6">
-                            <label>Assigned Driver</label>
+                            <label class="form-label" for="driverName">Assigned Driver</label>
                             <select class="form-select" id="driverName">
                                 <option value="Not Assigned">Not Assigned</option>
                                 <option value="Rahim">Rahim</option>
@@ -405,7 +381,7 @@
 
 
                         <div class="col-md-6">
-                            <label>Parcel Status</label>
+                            <label class="form-label" for="parcelStatus">Parcel Status</label>
                             <select class="form-select" id="parcelStatus">
                                 <option value="Pending">Pending</option>
                                 <option value="Out for Delivery">Out for Delivery</option>
@@ -417,14 +393,18 @@
                     </div>
 
 
-                    <div class="mt-4">
-                        <button type="submit" class="primary-btn">
+                    <div class="parcel-form-actions">
+                        <button type="submit" class="primary-btn" id="parcelSubmitButton">
                             <i class="bi bi-plus-circle"></i>
-                            Register Parcel
+                            Create Parcel
                         </button>
 
-                        <button type="reset" class="secondary-btn">
+                        <button type="button" class="secondary-btn" id="clearParcelForm">
                             Clear Form
+                        </button>
+
+                        <button type="button" class="secondary-btn" id="cancelParcelEdit" hidden>
+                            Cancel Edit
                         </button>
                     </div>
 
@@ -434,26 +414,29 @@
 
 
             <!-- PARCEL TABLE -->
-            <div class="content-card">
+            <div class="content-card parcel-list-card">
 
                 <div class="card-heading">
                     <div>
-                        <h5>All Parcels</h5>
-                        <p>Search, update and manage parcel records.</p>
+                        <h3 id="parcelListHeading">All Parcels</h3>
+                        <p>Search by tracking ID or recipient, then update each record.</p>
                     </div>
                 </div>
 
 
-                <div class="row g-2 mb-3">
+                <div class="row g-3 parcel-list-controls" role="search" aria-label="Filter parcels">
 
                     <div class="col-md-8">
+                        <label class="form-label" for="parcelSearch">Search parcels</label>
                         <input type="search"
                                class="form-control"
                                id="parcelSearch"
-                               placeholder="Search by Tracking ID or Customer Name">
+                               placeholder="Tracking ID or recipient name"
+                               aria-controls="parcelTable">
                     </div>
 
                     <div class="col-md-4">
+                        <label class="form-label" for="statusFilter">Delivery status</label>
                         <select class="form-select" id="statusFilter">
                             <option value="All">All Statuses</option>
                             <option value="Pending">Pending</option>
@@ -466,18 +449,18 @@
                 </div>
 
 
-                <div class="table-responsive">
+                <div class="table-responsive parcels-table-scroll" role="region" aria-label="Parcel records table" tabindex="0" aria-labelledby="parcelListHeading">
 
-                    <table class="table custom-table">
+                    <table class="table custom-table parcels-table">
 
                         <thead>
                             <tr>
                                 <th>Tracking ID</th>
-                                <th>Customer</th>
+                                <th>Recipient</th>
                                 <th>Destination</th>
-                                <th>Driver</th>
-                                <th>Status</th>
-                                <th>Action</th>
+                                <th>Assigned Driver</th>
+                                <th>Delivery Status</th>
+                                <th class="text-end">Actions</th>
                             </tr>
                         </thead>
 
@@ -487,174 +470,268 @@
 
                 </div>
 
-                <div id="parcelCount" class="table-footer"></div>
+                <div id="parcelCount" class="table-footer" role="status" aria-live="polite" aria-atomic="true"></div>
 
             </div>
+
+            <section class="content-card manifest-import-card" id="manifestImportCard" aria-labelledby="manifestHeading">
+                <div class="card-heading"><div><h3 id="manifestHeading">Import daily manifest</h3><p>Preview and validate a CSV before importing new parcels. Existing parcel records are not changed.</p></div></div>
+                <p class="manifest-template-link"><a href="/manifest-template.csv" download>Download CSV template</a></p>
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-8"><label class="form-label" for="manifestFile">CSV manifest</label><input class="form-control" id="manifestFile" type="file" accept=".csv,text/csv" aria-describedby="manifestHelp"><small class="form-text" id="manifestHelp">Required: tracking_id, recipient, phone, destination. Optional: status, estimated_delivery_at (ISO 8601 with timezone).</small></div>
+                    <div class="col-md-4"><button class="sc-btn sc-btn-secondary" id="previewManifestButton" type="button"><i class="bi bi-search" aria-hidden="true"></i>Preview file</button></div>
+                </div>
+                <div id="manifestPreview" class="manifest-preview" hidden aria-live="polite"></div>
+                <p id="manifestError" class="form-error-message" role="alert" hidden></p>
+                <button class="sc-btn sc-btn-primary" id="importManifestButton" type="button" hidden>Import valid new parcels</button>
+            </section>
 
         </section>
 
 
         <!-- DISPATCHER DASHBOARD -->
-<section class="page-section" id="dispatcherPage">
-
-    <div class="page-heading">
+<section class="page-section" id="dispatcherPage" aria-labelledby="dispatcherHeading">
+    <div class="page-heading dispatcher-page-heading">
         <div>
-            <h3>Dispatcher Dashboard</h3>
-            <p>Assign parcels to drivers and monitor delivery operations.</p>
+            <h2 id="dispatcherHeading">Dispatcher</h2>
+            <p>Assign and review delivery work across your existing driver team.</p>
         </div>
     </div>
 
-    <div class="row g-3 mb-4">
-
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Total Parcels</span>
-                    <div class="stat-icon blue">
-                        <i class="bi bi-box-seam"></i>
-                    </div>
-                </div>
-                <h2 id="dispatchTotal">0</h2>
-                <small>Registered parcels</small>
-            </div>
+    <div class="row g-3 mb-4 dispatcher-overview" aria-label="Dispatch overview">
+        <div class="col-sm-6 col-xl-3">
+            <article class="stat-card dispatcher-stat-card">
+                <div class="stat-top"><span>Total parcels</span><span class="stat-icon blue" aria-hidden="true"><i class="bi bi-box-seam"></i></span></div>
+                <h2 id="dispatchTotal">0</h2><small>All registered parcels</small>
+            </article>
         </div>
-
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Unassigned Parcels</span>
-                    <div class="stat-icon orange">
-                        <i class="bi bi-person-plus"></i>
-                    </div>
-                </div>
-                <h2 id="unassignedTotal">0</h2>
-                <small>Waiting for driver assignment</small>
-            </div>
+        <div class="col-sm-6 col-xl-3">
+            <article class="stat-card dispatcher-stat-card">
+                <div class="stat-top"><span>Unassigned</span><span class="stat-icon orange" aria-hidden="true"><i class="bi bi-person-plus"></i></span></div>
+                <h2 id="unassignedTotal">0</h2><small>Waiting for a driver</small>
+            </article>
         </div>
-
-        <div class="col-md-4">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Out for Delivery</span>
-                    <div class="stat-icon green">
-                        <i class="bi bi-truck"></i>
-                    </div>
-                </div>
-                <h2 id="dispatchActive">0</h2>
-                <small>Currently on delivery</small>
-            </div>
+        <div class="col-sm-6 col-xl-3">
+            <article class="stat-card dispatcher-stat-card">
+                <div class="stat-top"><span>Assigned</span><span class="stat-icon blue" aria-hidden="true"><i class="bi bi-person-check"></i></span></div>
+                <h2 id="dispatchAssigned">0</h2><small>Has a driver selected</small>
+            </article>
         </div>
-
+        <div class="col-sm-6 col-xl-3">
+            <article class="stat-card dispatcher-stat-card">
+                <div class="stat-top"><span>Out for delivery</span><span class="stat-icon green" aria-hidden="true"><i class="bi bi-truck"></i></span></div>
+                <h2 id="dispatchActive">0</h2><small>Current parcel status</small>
+            </article>
+        </div>
     </div>
 
-    <div class="content-card">
+    <div class="content-card dispatcher-board-card">
+        <div class="card-heading dispatcher-board-heading">
+            <div><h3>Parcel assignments</h3><p>Assign an available listed driver, or change an existing assignment.</p></div>
+            <span class="dispatcher-driver-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Driver capacity is not tracked</span>
+        </div>
 
-        <div class="card-heading">
-            <div>
-                <h5>Parcel Assignment Board</h5>
-                <p>Choose a driver for each parcel.</p>
+        <div class="row g-3 dispatcher-filters">
+            <div class="col-md-6 col-xl-5">
+                <label class="form-label" for="dispatcherSearch">Search parcels</label>
+                <div class="dispatcher-search-wrap"><i class="bi bi-search" aria-hidden="true"></i>
+                    <input class="form-control" id="dispatcherSearch" type="search" placeholder="Tracking ID, recipient, or destination" autocomplete="off">
+                </div>
+            </div>
+            <div class="col-sm-6 col-md-3 col-xl-3">
+                <label class="form-label" for="dispatcherStatusFilter">Delivery status</label>
+                <select class="form-select" id="dispatcherStatusFilter">
+                    <option value="">All statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Out for Delivery">Out for Delivery</option>
+                    <option value="Delivered">Delivered</option>
+                    <option value="Failed">Failed</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-md-3 col-xl-4">
+                <label class="form-label" for="dispatcherAssignmentFilter">Assignment</label>
+                <select class="form-select" id="dispatcherAssignmentFilter">
+                    <option value="all">All parcels</option>
+                    <option value="unassigned">Unassigned only</option>
+                    <option value="assigned">Assigned only</option>
+                </select>
             </div>
         </div>
 
-        <div class="table-responsive">
-            <table class="table custom-table">
-
-                <thead>
-                    <tr>
-                        <th>Tracking ID</th>
-                        <th>Customer</th>
-                        <th>Destination</th>
-                        <th>Current Driver</th>
-                        <th>Assign Driver</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-
+        <p id="dispatcherResults" class="dispatcher-results" role="status" aria-live="polite" aria-atomic="true"></p>
+        <div class="table-responsive dispatcher-table-scroll" role="region" aria-label="Parcel assignment results" tabindex="0">
+            <table class="table custom-table dispatcher-table">
+                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Assigned driver</th><th scope="col">Delivery status</th><th scope="col"><span class="visually-hidden">Assignment action</span></th></tr></thead>
                 <tbody id="dispatcherTable"></tbody>
-
             </table>
         </div>
-
     </div>
-
 </section>
+
+<div class="dispatcher-confirm" id="dispatcherAssignmentConfirm" hidden>
+    <div class="dispatcher-confirm-backdrop" data-dismiss-dispatcher-confirm aria-hidden="true"></div>
+    <section class="dispatcher-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="dispatcherConfirmTitle" aria-describedby="dispatcherConfirmMessage" tabindex="-1">
+        <div class="dispatcher-confirm-header">
+            <h2 id="dispatcherConfirmTitle">Confirm assignment change</h2>
+            <button type="button" class="sc-btn sc-btn-ghost sc-btn-icon" id="closeDispatcherConfirmation" aria-label="Close confirmation"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <p id="dispatcherConfirmMessage" class="dispatcher-confirm-message"></p>
+        <div class="dispatcher-confirm-actions">
+            <button type="button" class="sc-btn sc-btn-secondary" id="cancelDispatcherAssignment">Cancel</button>
+            <button type="button" class="sc-btn sc-btn-primary" id="confirmDispatcherAssignment">Confirm change</button>
+        </div>
+    </section>
+</div>
 
 
         <!-- DRIVER DASHBOARD -->
-<section class="page-section" id="driversPage">
+<section class="page-section" id="driversPage" aria-labelledby="driversHeading">
 
-    <div class="page-heading">
+    <div class="page-heading driver-page-heading">
         <div>
-            <h3>Driver Dashboard</h3>
-            <p>View assigned parcels and update delivery status.</p>
+            <h2 id="driversHeading">Driver Management</h2>
+            <p>Manage driver profiles and review assigned delivery work.</p>
         </div>
+        <button class="sc-btn sc-btn-primary" id="addDriverButton" type="button">
+            <i class="bi bi-person-plus" aria-hidden="true"></i> Add driver
+        </button>
     </div>
 
-    <div class="content-card mb-4">
-
-        <div class="row align-items-end g-3">
-
-            <div class="col-md-6">
-                <label class="form-label">Select Driver</label>
-
-                <select class="form-select" id="driverFilter">
-                    <option value="Rahim">Rahim</option>
-                    <option value="Karim">Karim</option>
-                    <option value="Hasan">Hasan</option>
-                </select>
-            </div>
-
-            <div class="col-md-6">
-                <p class="mb-1 text-secondary small">
-                    Selected Driver's Assigned Parcels
-                </p>
-                <h4 id="driverParcelCount">0</h4>
-            </div>
-
-        </div>
-
+    <div class="row g-3 mb-4 driver-overview" aria-label="Driver overview">
+        <div class="col-sm-6 col-xl-3"><article class="stat-card driver-stat-card">
+            <div class="stat-top"><span>Total drivers</span><span class="stat-icon blue" aria-hidden="true"><i class="bi bi-people"></i></span></div>
+            <h2 id="driverTotal">0</h2><small>Profiles in this browser</small>
+        </article></div>
+        <div class="col-sm-6 col-xl-3"><article class="stat-card driver-stat-card">
+            <div class="stat-top"><span>Assigned parcels</span><span class="stat-icon blue" aria-hidden="true"><i class="bi bi-person-check"></i></span></div>
+            <h2 id="driverAssignedTotal">0</h2><small>Parcels with a driver name</small>
+        </article></div>
+        <div class="col-sm-6 col-xl-3"><article class="stat-card driver-stat-card">
+            <div class="stat-top"><span>Out for delivery</span><span class="stat-icon green" aria-hidden="true"><i class="bi bi-truck"></i></span></div>
+            <h2 id="driverActiveTotal">0</h2><small>Current parcel status</small>
+        </article></div>
+        <div class="col-sm-6 col-xl-3"><article class="stat-card driver-stat-card">
+            <div class="stat-top"><span>Unassigned parcels</span><span class="stat-icon orange" aria-hidden="true"><i class="bi bi-person-dash"></i></span></div>
+            <h2 id="driverUnassignedTotal">0</h2><small>Waiting for a driver</small>
+        </article></div>
     </div>
 
-    <div class="content-card">
+    <section class="content-card driver-editor-card" id="driverEditorCard" aria-labelledby="driverFormHeading" hidden>
+        <div class="card-heading"><div>
+            <h3 id="driverFormHeading">Add driver</h3>
+            <p id="driverFormDescription">Create a profile for an existing or new driver.</p>
+        </div></div>
+        <form id="driverForm" novalidate>
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label" for="driverProfileName">Driver name <span class="required-indicator" aria-hidden="true"></span></label>
+                    <input class="form-control" id="driverProfileName" name="name" type="text" maxlength="100" autocomplete="name" required aria-describedby="driverNameHelp driverNameError">
+                    <small class="form-text" id="driverNameHelp">This name is used to match parcel assignments.</small>
+                    <small class="driver-field-error" id="driverNameError" hidden></small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="driverProfilePhone">Phone number <span class="text-muted fw-normal">(optional)</span></label>
+                    <input class="form-control" id="driverProfilePhone" name="phone" type="tel" maxlength="30" autocomplete="tel" aria-describedby="driverPhoneHelp driverPhoneError">
+                    <small class="form-text" id="driverPhoneHelp">Enter a reachable contact number if available.</small>
+                    <small class="driver-field-error" id="driverPhoneError" hidden></small>
+                </div>
+            </div>
+            <p id="driverFormError" class="driver-form-error" role="alert" hidden></p>
+            <div class="driver-form-actions">
+                <button class="sc-btn sc-btn-primary" id="saveDriverButton" type="submit">Save driver</button>
+                <button class="sc-btn sc-btn-secondary" id="cancelDriverForm" type="button">Cancel</button>
+            </div>
+        </form>
+    </section>
 
-        <div class="card-heading">
-            <div>
-                <h5>My Delivery Tasks</h5>
-                <p>Update the status after each delivery attempt.</p>
+    <section class="content-card driver-list-card" aria-labelledby="driverListHeading">
+        <div class="card-heading driver-list-heading">
+            <div><h3 id="driverListHeading">Driver list</h3><p>Workload is calculated from current parcel assignments and statuses.</p></div>
+            <span id="driverListCount" class="driver-list-count" role="status" aria-live="polite" aria-atomic="true">0 drivers</span>
+        </div>
+        <div class="row g-3 align-items-end driver-list-controls">
+            <div class="col-md-7 col-xl-6">
+                <label class="form-label" for="driverSearch">Search drivers</label>
+                <div class="driver-search-wrap"><i class="bi bi-search" aria-hidden="true"></i>
+                    <input class="form-control" id="driverSearch" type="search" placeholder="Driver name or phone" autocomplete="off">
+                </div>
             </div>
         </div>
-
-        <div class="table-responsive">
-
-            <table class="table custom-table">
-
-                <thead>
-                    <tr>
-                        <th>Tracking ID</th>
-                        <th>Customer</th>
-                        <th>Destination</th>
-                        <th>Current Status</th>
-                        <th>Update Status</th>
-                    </tr>
-                </thead>
-
-                <tbody id="driverTable"></tbody>
-
+        <div class="table-responsive driver-list-scroll" role="region" aria-label="Driver list and workload" tabindex="0">
+            <table class="table custom-table driver-list-table">
+                <thead><tr>
+                    <th scope="col">Driver</th><th scope="col">Phone</th><th scope="col">Assigned</th>
+                    <th scope="col">Out for delivery</th><th scope="col">Delivered</th><th scope="col">Failed</th>
+                    <th scope="col">Average rating</th><th scope="col">Reviews</th>
+                    <th scope="col"><span class="visually-hidden">Driver actions</span></th>
+                </tr></thead>
+                <tbody id="driverDirectoryTable"></tbody>
             </table>
-
         </div>
+    </section>
 
-    </div>
+    <section class="content-card driver-details-card" id="driverDetailsCard" aria-labelledby="driverDetailsHeading" hidden>
+        <div class="card-heading driver-details-heading">
+            <div><h3 id="driverDetailsHeading">Driver details</h3><p id="driverDetailsCaption"></p></div>
+            <span class="driver-rating-note" id="driverRatingSummary" role="status" aria-live="polite" aria-atomic="true"><i class="bi bi-star" aria-hidden="true"></i><span>No ratings yet</span></span>
+        </div>
+        <div class="driver-details-controls">
+            <div>
+                <label class="form-label" for="driverFilter">Selected driver</label>
+                <select class="form-select" id="driverFilter"></select>
+            </div>
+            <p class="driver-assignment-summary"><span>Assigned parcels</span><strong id="driverParcelCount">0</strong></p>
+        </div>
+        <div class="driver-workload-grid" aria-label="Selected driver workload">
+            <div><span>Out for delivery</span><strong id="selectedDriverActive">0</strong></div>
+            <div><span>Delivered</span><strong id="selectedDriverDelivered">0</strong></div>
+            <div><span>Failed</span><strong id="selectedDriverFailed">0</strong></div>
+        </div>
+        <section class="driver-reviews-section" aria-labelledby="driverReviewsHeading">
+            <div class="card-heading driver-reviews-heading">
+                <div><h4 id="driverReviewsHeading">Customer reviews</h4><p>Ratings and feedback linked to this driver.</p></div>
+            </div>
+            <div id="driverReviewsContent" aria-live="polite" aria-atomic="false"></div>
+        </section>
+        <div class="card-heading driver-tasks-heading"><div><h4>Delivery tasks</h4><p>Update status after a delivery attempt.</p></div></div>
+        <div class="table-responsive driver-task-scroll" role="region" aria-label="Selected driver's delivery tasks" tabindex="0">
+            <table class="table custom-table driver-task-table">
+                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Current status</th><th scope="col">Update status</th></tr></thead>
+                <tbody id="driverTable"></tbody>
+            </table>
+        </div>
+    </section>
 
 </section>
 
+<div class="driver-confirm" id="driverDeleteConfirm" hidden>
+    <div class="driver-confirm-backdrop" data-dismiss-driver-confirm aria-hidden="true"></div>
+    <section class="driver-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="driverDeleteTitle" aria-describedby="driverDeleteMessage" tabindex="-1">
+        <div class="driver-confirm-header">
+            <h2 id="driverDeleteTitle">Delete driver profile</h2>
+            <button class="sc-btn sc-btn-ghost sc-btn-icon" id="closeDriverDelete" type="button" aria-label="Close confirmation"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+        </div>
+        <p id="driverDeleteMessage" class="driver-confirm-message"></p>
+        <div id="driverReassignmentField" class="driver-reassignment-field" hidden>
+            <label class="form-label" for="driverDeleteReplacement">Handle this driver's assigned parcels</label>
+            <select class="form-select" id="driverDeleteReplacement" aria-describedby="driverDeleteHelp"></select>
+            <small class="form-text" id="driverDeleteHelp">Choose an existing driver or unassign these parcels before deleting this profile.</small>
+        </div>
+        <p id="driverDeleteError" class="driver-form-error" role="alert" hidden></p>
+        <div class="driver-confirm-actions">
+            <button class="sc-btn sc-btn-secondary" id="cancelDriverDelete" type="button">Cancel</button>
+            <button class="sc-btn sc-btn-danger" id="confirmDriverDelete" type="button">Delete driver</button>
+        </div>
+    </section>
+</div>
+
 
         <!-- CUSTOMER TRACKING PAGE -->
-<section class="page-section" id="trackingPage">
+<section class="page-section" id="trackingPage" aria-labelledby="trackingHeading">
 
     <div class="page-heading">
         <div>
-            <h3>Track Your Parcel</h3>
+            <h2 id="trackingHeading">Track Your Parcel</h2>
             <p>Enter your tracking ID to check the latest parcel status.</p>
         </div>
     </div>
@@ -671,15 +748,17 @@
 
             <p>Enter your unique Tracking ID below.</p>
 
-            <form id="trackingForm">
+            <form id="trackingForm" novalidate>
 
                 <div class="input-group">
 
-                    <input
+                <label class="visually-hidden" for="trackingSearch">Tracking ID</label>
+                <input
                         type="text"
                         class="form-control"
                         id="trackingSearch"
                         placeholder="Example: SC1001"
+                        aria-describedby="trackingHelp trackingSearchError"
                         required
                     >
 
@@ -689,10 +768,11 @@
                     </button>
 
                 </div>
+                <p class="tracking-search-error" id="trackingSearchError" role="alert" hidden></p>
 
             </form>
 
-            <small class="text-secondary">
+            <small class="text-secondary" id="trackingHelp">
                 Use a Tracking ID registered in this demo website.
             </small>
 
@@ -700,144 +780,112 @@
 
     </div>
 
-    <div id="trackingResult" class="mt-4"></div>
+    <div id="trackingResult" class="mt-4" aria-live="polite" aria-atomic="true"></div>
 
 </section>
 
 
         <!-- DELIVERY REPORTS -->
-<section class="page-section" id="reportsPage">
+<section class="page-section" id="reportsPage" aria-labelledby="reportsHeading">
 
     <div class="page-heading">
         <div>
-            <h3>Delivery Reports</h3>
+            <h2 id="reportsHeading">Delivery Reports</h2>
             <p>Monitor delivery results and driver performance.</p>
         </div>
 
-        <button class="secondary-btn" id="printReport">
-            <i class="bi bi-printer"></i>
-            Print Report
-        </button>
+        <div class="report-heading-actions">
+            <button class="sc-btn sc-btn-secondary" id="exportReportCsv" type="button">
+                <i class="bi bi-download" aria-hidden="true"></i> Export CSV
+            </button>
+            <button class="sc-btn sc-btn-secondary" id="printReport" type="button">
+                <i class="bi bi-printer" aria-hidden="true"></i> Print Report
+            </button>
+        </div>
     </div>
 
-
-    <div class="row g-3">
-
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Total Parcels</span>
-                    <i class="bi bi-box-seam"></i>
-                </div>
-                <h2 id="reportTotal">0</h2>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Delivered</span>
-                    <i class="bi bi-check-circle text-success"></i>
-                </div>
-                <h2 id="reportDelivered">0</h2>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Failed</span>
-                    <i class="bi bi-x-circle text-danger"></i>
-                </div>
-                <h2 id="reportFailed">0</h2>
-            </div>
-        </div>
-
-        <div class="col-md-3">
-            <div class="stat-card">
-                <div class="stat-top">
-                    <span>Success Rate</span>
-                    <i class="bi bi-graph-up-arrow text-primary"></i>
-                </div>
-                <h2 id="reportSuccessRate">0%</h2>
-            </div>
-        </div>
-
+    <div class="row row-cols-2 row-cols-lg-3 row-cols-xxl-5 g-3 report-metrics" aria-label="Filtered delivery metrics">
+        <div class="col"><article class="stat-card report-stat-card"><div class="stat-top"><span>Total parcels</span><i class="bi bi-box-seam" aria-hidden="true"></i></div><h2 id="reportTotal">0</h2><small>Matching current records</small></article></div>
+        <div class="col"><article class="stat-card report-stat-card"><div class="stat-top"><span>Delivered</span><i class="bi bi-check-circle" aria-hidden="true"></i></div><h2 id="reportDelivered">0</h2><small>Current status is Delivered</small></article></div>
+        <div class="col"><article class="stat-card report-stat-card"><div class="stat-top"><span>Failed</span><i class="bi bi-x-circle" aria-hidden="true"></i></div><h2 id="reportFailed">0</h2><small>Current status is Failed</small></article></div>
+        <div class="col"><article class="stat-card report-stat-card"><div class="stat-top"><span>Delayed</span><i class="bi bi-clock-history" aria-hidden="true"></i></div><h2 id="reportDelayed">—</h2><small id="reportDelayedHelp">No reliable ETA and completion data</small></article></div>
+        <div class="col"><article class="stat-card report-stat-card"><div class="stat-top"><span>Success rate</span><i class="bi bi-graph-up-arrow" aria-hidden="true"></i></div><h2 id="reportSuccessRate">—</h2><small id="reportSuccessHelp">Based on completed outcomes</small></article></div>
     </div>
 
-
-    <div class="row g-3 mt-2">
-
-        <div class="col-lg-7">
-
-            <div class="content-card">
-
-                <div class="card-heading">
-                    <div>
-                        <h5>Parcel Status Distribution</h5>
-                        <p>Current delivery statistics</p>
-                    </div>
-                </div>
-
-                <div style="height:280px;position:relative;">
-                    <canvas id="reportChart"></canvas>
-                </div>
-
+    <section class="content-card report-filters-card" aria-label="Filter delivery reports">
+        <div class="row g-3 align-items-end">
+            <div class="col-md-6 col-xl-4">
+                <label class="form-label" for="reportSearch">Search reports</label>
+                <input class="form-control" id="reportSearch" type="search" placeholder="Tracking ID, recipient, or destination" autocomplete="off">
             </div>
-
-        </div>
-
-
-        <div class="col-lg-5">
-
-            <div class="content-card">
-
-                <div class="card-heading">
-                    <div>
-                        <h5>Driver Performance</h5>
-                        <p>Delivered parcels by driver</p>
-                    </div>
-                </div>
-
-                <div id="driverPerformance"></div>
-
+            <div class="col-sm-6 col-md-3 col-xl-2">
+                <label class="form-label" for="reportStatusFilter">Delivery status</label>
+                <select class="form-select" id="reportStatusFilter">
+                    <option value="">All statuses</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Out for Delivery">Out for Delivery</option>
+                    <option value="Delivered">Delivered</option>
+                    <option value="Failed">Failed</option>
+                </select>
             </div>
-
+            <div class="col-sm-6 col-md-3 col-xl-2">
+                <label class="form-label" for="reportDriverFilter">Driver</label>
+                <select class="form-select" id="reportDriverFilter"><option value="">All drivers</option></select>
+            </div>
+            <div class="col-sm-6 col-md-3 col-xl-2">
+                <label class="form-label" for="reportDateFrom">Last event from</label>
+                <input class="form-control" id="reportDateFrom" type="date">
+            </div>
+            <div class="col-sm-6 col-md-3 col-xl-2">
+                <label class="form-label" for="reportDateTo">Last event to</label>
+                <input class="form-control" id="reportDateTo" type="date">
+            </div>
         </div>
+        <p class="report-date-filter-note"><i class="bi bi-info-circle" aria-hidden="true"></i> Date filters use the latest explicitly recorded event. Inferred and legacy-unverified history is excluded; parcels without a verified event date are excluded while either date is set.</p>
+        <p class="report-date-filter-error" id="reportDateFilterError" role="alert" hidden>Start date must be on or before end date.</p>
+        <div class="report-filter-footer">
+            <p id="reportResults" role="status" aria-live="polite" aria-atomic="true"></p>
+            <button class="sc-btn sc-btn-ghost" id="clearReportFilters" type="button">Clear filters</button>
+        </div>
+    </section>
 
+    <div class="row g-3 report-visuals">
+        <div class="col-xl-5">
+            <section class="content-card report-chart-card" aria-labelledby="reportChartHeading">
+                <div class="card-heading"><div><h3 id="reportChartHeading">Parcel status distribution</h3><p>Current status among matching parcels</p></div></div>
+                <div class="report-chart-region" id="reportChartRegion"><canvas id="reportChart" role="img" aria-label="Parcel status distribution chart"></canvas></div>
+                <div class="report-empty-state" id="reportChartEmpty" hidden>No parcels match these filters.</div>
+                <p class="report-data-note" id="deliveryTrendNote"><i class="bi bi-info-circle" aria-hidden="true"></i> Delivery trends over time are unavailable because reliable parcel creation dates are not stored.</p>
+                <p class="visually-hidden" id="reportChartDescription" aria-live="polite"></p>
+            </section>
+        </div>
+        <div class="col-xl-7">
+            <section class="content-card report-driver-card" aria-labelledby="driverPerformanceHeading">
+                <div class="card-heading"><div><h3 id="driverPerformanceHeading">Driver workload and outcomes</h3><p>Counts reflect the filtered parcel records</p></div></div>
+                <div class="table-responsive report-driver-scroll" role="region" aria-label="Driver workload and ratings" tabindex="0">
+                    <table class="table custom-table report-driver-table">
+                        <thead><tr><th scope="col">Driver</th><th scope="col">Assigned</th><th scope="col">Out for delivery</th><th scope="col">Delivered</th><th scope="col">Failed</th><th scope="col">Average rating</th><th scope="col">Reviews</th></tr></thead>
+                        <tbody id="driverPerformance"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
     </div>
 
-
-    <div class="content-card mt-4">
-
-        <div class="card-heading">
-            <div>
-                <h5>Delivery Report Details</h5>
-                <p>Complete parcel delivery records</p>
-            </div>
-        </div>
-
-        <div class="table-responsive">
-
-            <table class="table custom-table">
-
-                <thead>
-                    <tr>
-                        <th>Tracking ID</th>
-                        <th>Customer</th>
-                        <th>Driver</th>
-                        <th>Destination</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-
+    <section class="content-card report-detail-card" aria-labelledby="reportDetailsHeading">
+                <div class="card-heading"><div><h3 id="reportDetailsHeading">Delivery report details</h3><p id="reportDetailsCaption">Date filters use activity date. Scheduled and actual delivery timestamps are shown separately.</p></div></div>
+        <div class="table-responsive report-detail-scroll" role="region" aria-label="Delivery report details" tabindex="0">
+            <table class="table custom-table report-detail-table">
+                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Driver</th><th scope="col">Status</th><th scope="col">Last activity</th><th scope="col">Estimated delivery</th><th scope="col">Delivered at</th></tr></thead>
                 <tbody id="reportTable"></tbody>
-
             </table>
-
         </div>
+    </section>
 
-    </div>
+    <section class="content-card notifications-card" aria-labelledby="notificationsHeading">
+        <div class="card-heading"><div><h3 id="notificationsHeading">Notification history</h3><p>These records are simulated for this project. No SMS or email is sent.</p></div><button class="sc-btn sc-btn-secondary" id="refreshNotifications" type="button">Refresh</button></div>
+        <div class="table-responsive" role="region" aria-label="Simulated notification history" tabindex="0"><table class="table custom-table"><thead><tr><th scope="col">Event</th><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Message</th><th scope="col">Status</th><th scope="col">Created</th></tr></thead><tbody id="notificationTable"></tbody></table></div>
+    </section>
 
 </section>
 
@@ -851,8 +899,28 @@
 </div>
 
 
+<div class="driver-confirm" id="failureAttemptDialog" hidden>
+    <div class="driver-confirm-backdrop" data-dismiss-failure-dialog aria-hidden="true"></div>
+    <section class="driver-confirm-dialog failure-dialog-card" role="dialog" aria-modal="true" aria-labelledby="failureDialogTitle" tabindex="-1">
+        <div class="driver-confirm-header"><h2 id="failureDialogTitle">Record failed delivery attempt</h2><button class="sc-btn sc-btn-ghost sc-btn-icon" id="closeFailureDialog" type="button" aria-label="Close dialog"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+        <form id="failureAttemptForm">
+            <input id="failureTrackingId" type="hidden">
+            <div class="mb-3"><label class="form-label" for="failureReason">Failure reason <span class="required-indicator" aria-hidden="true"></span></label><select class="form-select" id="failureReason" required><option value="">Choose a reason</option><option>Customer unavailable</option><option>Incorrect address</option><option>Customer refused parcel</option><option>Unable to contact customer</option><option>Other</option></select></div>
+            <div class="mb-3"><label class="form-label" for="failureCustomerNote">Customer-safe note <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="failureCustomerNote" maxlength="1000" rows="2"></textarea></div>
+            <div class="mb-3"><label class="form-label" for="failureInternalNote">Internal note <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="failureInternalNote" maxlength="2000" rows="2"></textarea></div>
+            <div class="mb-3"><label class="form-label" for="failureProof">Supporting proof <span class="text-muted fw-normal">(optional, max 5 MB)</span></label><input class="form-control" id="failureProof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
+            <p id="failureAttemptError" class="form-error-message" role="alert" hidden></p>
+            <div class="driver-confirm-actions"><button class="sc-btn sc-btn-secondary" id="cancelFailureDialog" type="button">Cancel</button><button class="sc-btn sc-btn-primary" id="submitFailureAttempt" type="submit">Save failed attempt</button></div>
+        </form>
+    </section>
+</div>
+
+<div class="toast-region" id="toastRegion" aria-label="Notifications"></div>
+
 <!-- JavaScript -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="./ui.js"></script>
+<script src="./delivery-metrics.js"></script>
 <script src="./dashboard.js"></script>
 
 </body>

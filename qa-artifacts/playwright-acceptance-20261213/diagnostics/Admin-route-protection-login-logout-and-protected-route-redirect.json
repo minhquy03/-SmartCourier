@@ -1,0 +1,216 @@
+{
+  "consoleErrors": [
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://fonts.googleapis.com",
+        "path": "/css2"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://fonts.googleapis.com",
+        "path": "/css2"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/chart.js"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://fonts.googleapis.com",
+        "path": "/css2"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://fonts.googleapis.com",
+        "path": "/css2"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://cdn.jsdelivr.net",
+        "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      }
+    },
+    {
+      "message": "Failed to load resource: net::ERR_NETWORK_ACCESS_DENIED",
+      "source": {
+        "origin": "https://fonts.googleapis.com",
+        "path": "/css2"
+      }
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/chart.js",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://cdn.jsdelivr.net",
+      "path": "/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    },
+    {
+      "method": "GET",
+      "origin": "https://fonts.googleapis.com",
+      "path": "/css2",
+      "error": "net::ERR_NETWORK_ACCESS_DENIED"
+    }
+  ],
+  "httpErrors": []
+}
