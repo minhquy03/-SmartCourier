@@ -4,13 +4,12 @@ databases:
     user: smartcourier
     plan: basic-256mb
     region: singapore
-    postgresMajorVersion: "18"
 
 services:
   - type: web
     name: smartcourier-web
     runtime: node
-    plan: 0.5c-512mb
+    plan: starter
     region: singapore
     buildCommand: npm ci
     preDeployCommand: npm run db:migrate
