@@ -1,0 +1,40 @@
+.driver-portal-page { min-height: 100vh; background: var(--color-background); }
+.driver-portal-header { min-height: 76px; padding: 12px clamp(16px,4vw,48px); display:flex; align-items:center; justify-content:space-between; gap:16px; background:var(--color-surface); border-bottom:1px solid var(--color-border); }
+.driver-portal-header .customer-brand { display:inline-flex; align-items:center; gap:11px; color:var(--color-text-primary); text-decoration:none; }
+.driver-portal-header .customer-brand-mark { width:42px; height:42px; display:grid; place-items:center; color:#fff; background:var(--color-primary); border-radius:12px; font-size:21px; }
+.driver-portal-header .customer-brand strong,.driver-portal-header .customer-brand small { display:block; }
+.driver-portal-header .customer-brand strong { font-size:18px; line-height:1.2; }
+.driver-portal-header .customer-brand small { margin-top:3px; color:var(--color-text-muted); font-size:9px; font-weight:700; letter-spacing:.14em; }
+.driver-session { display:flex; align-items:center; gap:16px; color:var(--color-text-secondary); font-size:var(--font-size-sm); }
+.driver-portal-main { width:min(1100px,100%); margin:0 auto; padding:32px clamp(16px,4vw,32px) 56px; }
+.driver-welcome,.driver-section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+.driver-welcome { margin-bottom:28px; }
+.driver-welcome h1 { margin:0 0 8px; color:var(--color-text-primary); font-size:clamp(24px,4vw,32px); }
+.driver-welcome p:last-child,.driver-section-heading p { margin:0; color:var(--color-text-secondary); }
+.driver-eyebrow { margin:0 0 8px; color:var(--color-primary); font-size:var(--font-size-xs); font-weight:700; letter-spacing:.08em; }
+.driver-stop-list,.driver-history-section { margin-top:24px; padding:24px; background:var(--color-surface); border:1px solid var(--color-border); border-radius:var(--radius-card); box-shadow:var(--shadow-card); }
+.driver-section-heading { margin-bottom:16px; }
+.driver-section-heading h2 { margin:0 0 4px; color:var(--color-text-primary); font-size:var(--font-size-section); }
+.driver-section-heading p { font-size:var(--font-size-sm); }
+.driver-stops { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+.driver-stop-card { min-width:0; padding:18px; border:1px solid var(--color-border); border-radius:var(--radius-control); }
+.driver-stop-top,.driver-stop-actions,.driver-stop-meta { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.driver-stop-top { align-items:flex-start; }
+.driver-stop-id { color:var(--color-primary); font-weight:700; overflow-wrap:anywhere; }
+.driver-stop-recipient { margin:8px 0 2px; color:var(--color-text-primary); font-size:18px; font-weight:600; }
+.driver-stop-destination,.driver-stop-meta { color:var(--color-text-secondary); font-size:var(--font-size-sm); }
+.driver-stop-meta { justify-content:flex-start; flex-wrap:wrap; margin:14px 0; }
+.driver-stop-actions { justify-content:flex-start; flex-wrap:wrap; padding-top:14px; border-top:1px solid var(--color-border); }
+.driver-empty-state { padding:28px 16px; color:var(--color-text-secondary); text-align:center; }
+.driver-empty-state strong { display:block; margin-bottom:5px; color:var(--color-text-primary); }
+.driver-page-error { margin:12px 0; padding:12px 14px; color:#B42318; background:#FDECEA; border-radius:var(--radius-control); }
+.driver-failure-dialog { width:min(520px,calc(100% - 24px)); max-height:min(90dvh,760px); padding:24px; color:var(--color-text-primary); border:1px solid var(--color-border); border-radius:var(--radius-card); box-shadow:0 20px 60px rgba(23,43,77,.22); }
+.driver-failure-dialog::backdrop { background:rgba(23,43,77,.48); }
+.driver-dialog-heading,.driver-dialog-actions { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+.driver-dialog-heading { margin-bottom:18px; }
+.driver-dialog-heading h2 { margin:0; font-size:21px; }
+.driver-dialog-heading p { margin:4px 0 0; color:var(--color-text-secondary); }
+.driver-failure-dialog .form-label { display:block; margin:14px 0 6px; }
+.driver-dialog-actions { justify-content:flex-end; margin-top:20px; }
+@media(max-width:767px) { .driver-portal-header { align-items:flex-start; flex-direction:column; } .driver-session { width:100%; justify-content:space-between; } .driver-portal-main { padding-top:22px; } .driver-welcome { align-items:stretch; flex-direction:column; } .driver-welcome>.sc-btn { align-self:flex-start; } .driver-stop-list,.driver-history-section { padding:16px; } .driver-stops { grid-template-columns:1fr; } .driver-stop-actions .sc-btn { flex:1 1 auto; } }
+@media(prefers-reduced-motion:reduce) { .driver-portal-page * { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; } }

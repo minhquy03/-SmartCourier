@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#F5F7FA">
+  <title>Driver sign in | SmartCourier</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/admin-login.css">
+  <link rel="stylesheet" href="/driver-login.css">
+</head>
+<body class="auth-page driver-auth-page">
+  <main class="auth-layout">
+    <a class="auth-brand" href="/driver/login" aria-label="SmartCourier Driver Portal sign in">
+      <span class="auth-brand-mark" aria-hidden="true"><i class="bi bi-box-seam-fill"></i></span>
+      <span><strong>SmartCourier</strong><small>DRIVER PORTAL</small></span>
+    </a>
+    <section class="auth-card" aria-labelledby="driverLoginTitle">
+      <div class="auth-card-heading">
+        <span class="auth-icon" aria-hidden="true"><i class="bi bi-truck"></i></span>
+        <div><h1 id="driverLoginTitle">Driver sign in</h1><p>Sign in to view your assigned delivery stops.</p></div>
+      </div>
+      <form id="driverLoginForm" novalidate>
+        <div class="mb-3"><label class="form-label" for="driverEmail">Email address</label><input class="form-control" id="driverEmail" name="email" type="email" autocomplete="username" maxlength="254" required></div>
+        <div class="mb-3"><label class="form-label" for="driverPassword">Password</label><input class="form-control" id="driverPassword" name="password" type="password" autocomplete="current-password" maxlength="200" required></div>
+        <p class="auth-message" id="driverLoginMessage" role="alert" hidden></p>
+        <button class="sc-btn sc-btn--primary auth-submit" id="driverLoginSubmit" type="submit"><span>Sign in</span><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+      </form>
+      <p class="auth-footnote">Contact your SmartCourier administrator if you need an account.</p>
+    </section>
+    <footer class="auth-footer">SmartCourier Cloud · Driver Portal</footer>
+  </main>
+  <script src="/driver-login.js" defer></script>
+</body>
+</html>

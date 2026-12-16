@@ -12,6 +12,12 @@ function asyncRoute(handler) {
 
 function errorHandler(error, req, res, next) { // eslint-disable-line no-unused-vars
   if (res.headersSent) return next(error);
+  if (error.code === "22P02" && /enum\s+parcel_status/i.test(error.message || "")) {
+    return res.status(503).json({ error: {
+      code: "SCHEMA_MIGRATION_REQUIRED",
+      message: "The database delivery-status schema is behind the application. Apply the matching database migration, then retry."
+    } });
+  }
   if (error.code === "23505") {
     return res.status(409).json({ error: { code: "CONFLICT", message: "A record with that unique value already exists." } });
   }

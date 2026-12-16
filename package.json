@@ -8,8 +8,10 @@
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
     "db:migrate": "node server/scripts/migrate.js",
+    "db:qa:migrate": "node server/scripts/qa-migrate.js",
     "admin:create": "node server/scripts/create-admin.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:qa": "node server/scripts/run-qa-suite.js"
   },
   "engines": {
     "node": ">=20"

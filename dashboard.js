@@ -169,6 +169,7 @@ function mapApiParcel(parcel) {
         id: parcel.trackingId || parcel.id,
         customer: parcel.recipient || parcel.customer,
         phone: parcel.phone || "",
+        email: parcel.recipientEmail || "",
         destination: parcel.destination,
         driver: parcel.driver || "Not Assigned",
         driverId: parcel.driverId || null,
@@ -195,6 +196,7 @@ function toDateTimeLocalValue(value) {
 
 async function loadBackendData() {
     try {
+        await apiRequest("/api/health");
         const [user, savedParcels, savedDrivers, savedRatings, notifications] = await Promise.all([
             apiRequest("/api/auth/me"),
             apiRequest("/api/parcels"),
@@ -204,7 +206,7 @@ async function loadBackendData() {
         ]);
         backendUser = user.user;
         parcels = savedParcels.map(mapApiParcel);
-        drivers = savedDrivers.map(driver => ({ id: driver.id, name: driver.name, phone: driver.phone || "", assignedCount: driver.assigned_count, outForDelivery: driver.out_for_delivery, delivered: driver.delivered, failed: driver.failed, accountLinked: driver.account_linked }));
+        drivers = savedDrivers.map(driver => ({ id: driver.id, name: driver.name, phone: driver.phone || "", email: driver.email || "", address: driver.address || "", portraitAvailable: Boolean(driver.portrait_available), assignedCount: driver.assigned_count, inTransit: driver.in_transit, outForDelivery: driver.out_for_delivery, delivered: driver.delivered, failed: driver.failed, accountLinked: driver.account_linked }));
         ratings = savedRatings;
         syncDriverSelects();
         initializeParcelHistory();
@@ -238,6 +240,7 @@ document.getElementById("refreshNotifications")?.addEventListener("click", async
 });
 
 let manifestPreviewCsv = "";
+let manifestPreviewTrackingIds = {};
 const manifestPreviewRegion = document.getElementById("manifestPreview");
 const manifestErrorRegion = document.getElementById("manifestError");
 function renderManifestPreview(result) {
@@ -257,6 +260,7 @@ document.getElementById("previewManifestButton")?.addEventListener("click", asyn
     try {
         manifestPreviewCsv = await file.text();
         const preview = await apiRequest("/api/manifests/preview", { method: "POST", body: JSON.stringify({ csv: manifestPreviewCsv }) });
+        manifestPreviewTrackingIds = Object.fromEntries((preview.rows || []).map(row => [String(row.line), row.record?.tracking_id]).filter(([, id]) => Boolean(id)));
         renderManifestPreview(preview);
     } catch (error) {
         manifestPreviewRegion.hidden = true;
@@ -271,10 +275,11 @@ document.getElementById("importManifestButton")?.addEventListener("click", async
     button.disabled = true;
     manifestErrorRegion.hidden = true;
     try {
-        const result = await apiRequest("/api/manifests/import", { method: "POST", body: JSON.stringify({ csv: manifestPreviewCsv, confirmImport: true }) });
+        const result = await apiRequest("/api/manifests/import", { method: "POST", body: JSON.stringify({ csv: manifestPreviewCsv, generatedTrackingIds: manifestPreviewTrackingIds, confirmImport: true }) });
         const rejected = (result.rejected || []).reduce((sum, row) => sum + (row.issues?.length || 1), 0);
         showToast(`Manifest import: ${result.imported} imported, ${result.skipped} skipped, ${rejected} validation issue(s).`, result.imported ? "success" : "info");
         manifestPreviewCsv = "";
+        manifestPreviewTrackingIds = {};
         document.getElementById("manifestFile").value = "";
         document.getElementById("importManifestButton").hidden = true;
         manifestPreviewRegion.hidden = true;
@@ -412,6 +417,9 @@ function getStatusBadge(status) {
     if (status === "Out for Delivery") {
         className = "status-out-for-delivery";
     }
+    if (status === "In Transit") {
+        className = "status-in-transit";
+    }
 
     return `
         <span class="status-badge ${className}">
@@ -434,6 +442,7 @@ function getDashboardMetrics() {
         total: parcels.length,
         delivered: 0,
         pending: 0,
+        inTransit: 0,
         outForDelivery: 0,
         failed: 0,
         other: 0
@@ -446,6 +455,9 @@ function getDashboardMetrics() {
                 break;
             case "Pending":
                 metrics.pending += 1;
+                break;
+            case "In Transit":
+                metrics.inTransit += 1;
                 break;
             case "Out for Delivery":
                 metrics.outForDelivery += 1;
@@ -506,6 +518,7 @@ function updateDashboard() {
     byId("deliveryChartDescription").textContent = [
         `Delivered: ${metrics.delivered}.`,
         `Pending: ${metrics.pending}.`,
+        `In Transit: ${metrics.inTransit}.`,
         `Out for Delivery: ${metrics.outForDelivery}.`,
         `Failed: ${metrics.failed}.`,
         metrics.other ? `Other or unrecognized status: ${metrics.other}.` : ""
@@ -540,11 +553,12 @@ function updateChart(metrics) {
     chartRegion.hidden = false;
     emptyState.hidden = true;
 
-    const labels = ["Delivered", "Pending", "Out for Delivery", "Failed"];
-    const values = [metrics.delivered, metrics.pending, metrics.outForDelivery, metrics.failed];
+    const labels = ["Delivered", "Pending", "In Transit", "Out for Delivery", "Failed"];
+    const values = [metrics.delivered, metrics.pending, metrics.inTransit, metrics.outForDelivery, metrics.failed];
     const colors = [
         getDesignColor("--status-delivered-text"),
         getDesignColor("--status-pending-text"),
+        getDesignColor("--status-transit-text"),
         getDesignColor("--status-transit-text"),
         getDesignColor("--status-failed-text")
     ];
@@ -602,9 +616,6 @@ function updateChart(metrics) {
 
 
 // 8. RENDER PARCEL TABLE
-
-const parcelStatuses = ["Pending", "Out for Delivery", "Delivered", "Failed"];
-let editingParcelId = null;
 
 function renderParcelTable() {
 
@@ -667,40 +678,22 @@ function renderParcelTable() {
                 <td>
                     <span class="parcel-recipient-name">${escapeHTML(parcel.customer)}</span>
                     <span class="parcel-recipient-phone">${escapeHTML(parcel.phone || "Phone not provided")}</span>
+                    ${parcel.email ? `<span class="parcel-recipient-phone">${escapeHTML(parcel.email)}</span>` : ""}
                 </td>
 
                 <td>${escapeHTML(parcel.destination)}</td>
 
-                <td>${escapeHTML(parcel.driver)}</td>
+                <td>${parcel.driver && parcel.driver !== "Not Assigned"
+                    ? `<span class="parcel-assigned-driver"><i class="bi bi-person-check" aria-hidden="true"></i>${escapeHTML(parcel.driver)}</span>`
+                    : '<span class="parcel-unassigned-driver"><i class="bi bi-person-dash" aria-hidden="true"></i><span>Unassigned</span></span>'}</td>
 
                 <td>
-                    <div class="parcel-status-cell">
-                        ${getStatusBadge(parcel.status)}
-                        <label class="visually-hidden" for="parcelStatus-${escapeHTML(parcel.id)}">Update status for ${escapeHTML(parcel.id)}</label>
-                        <select
-                            class="form-select form-select-sm status-update"
-                            id="parcelStatus-${escapeHTML(parcel.id)}"
-                            data-id="${escapeHTML(parcel.id)}"
-                        >
-                        ${parcelStatuses.map(status => `
-                            ${backendApiEnabled && status === "Failed" && parcel.status !== "Failed" ? "" : `
-                            <option
-                                value="${status}"
-                                ${parcel.status === status ? "selected" : ""}
-                                ${backendApiEnabled && status === "Failed" ? "disabled" : ""}
-                            >
-                                ${status}
-                            </option>`}
-                        `).join("")}
-                        </select>
-                    </div>
+                    <div class="parcel-status-cell">${getStatusBadge(parcel.status)}</div>
                 </td>
 
                 <td class="text-end">
                     <div class="parcel-row-actions">
-                        ${parcel.publicTrackingPath ? `<button type="button" class="action-btn" data-copy-tracking-path="${escapeHTML(parcel.publicTrackingPath)}" aria-label="Copy customer tracking link for ${escapeHTML(parcel.id)}" title="Copy customer tracking link"><i class="bi bi-link-45deg" aria-hidden="true"></i></button>` : ""}
-                        ${backendApiEnabled && parcel.status !== "Delivered" && (!backendUser || ["admin", "dispatcher"].includes(backendUser.role)) ? `<button type="button" class="action-btn" data-record-failure="${escapeHTML(parcel.id)}" aria-label="Record failed delivery attempt for ${escapeHTML(parcel.id)}" title="Record failed attempt"><i class="bi bi-exclamation-circle" aria-hidden="true"></i></button>` : ""}
-                        ${backendApiEnabled && parcel.status === "Failed" ? `<button type="button" class="action-btn" data-view-failure="${escapeHTML(parcel.id)}" aria-label="View failure details for ${escapeHTML(parcel.id)}" title="View failure details"><i class="bi bi-info-circle" aria-hidden="true"></i></button>` : ""}
+                        ${parcel.publicTrackingPath ? `<a class="action-btn" href="${escapeHTML(new URL(parcel.publicTrackingPath, window.location.origin).href)}" target="_blank" rel="noopener noreferrer" aria-label="Open customer tracking page for ${escapeHTML(parcel.id)} in a new tab" title="Open tracking page"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>` : ""}
                         <button
                             type="button"
                             class="action-btn"
@@ -746,7 +739,7 @@ function renderRecentParcels() {
     if (recent.length === 0) {
         table.innerHTML = `
             <tr>
-                <td colspan="6">
+                <td colspan="5">
                     <div class="table-empty-state">
                         <i class="bi bi-inbox" aria-hidden="true"></i>
                         <h3>No parcels to show</h3>
@@ -773,16 +766,9 @@ function renderRecentParcels() {
 
             <td>${escapeHTML(parcel.destination)}</td>
 
-            <td>${escapeHTML(parcel.driver)}</td>
+            <td>${parcel.driver && parcel.driver !== "Not Assigned" ? `<span class="dispatcher-current-driver"><i class="bi bi-person-check" aria-hidden="true"></i>${escapeHTML(parcel.driver)}</span>` : '<span class="dispatcher-current-driver is-unassigned"><i class="bi bi-person-dash" aria-hidden="true"></i>Unassigned</span>'}</td>
 
             <td>${getStatusBadge(parcel.status)}</td>
-
-            <td class="text-end">
-                <button class="text-btn dashboard-track-action" type="button" data-track-parcel="${escapeHTML(parcel.id)}" aria-label="Track parcel ${escapeHTML(parcel.id)}">
-                    <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                    Track
-                </button>
-            </td>
 
         </tr>
 
@@ -818,28 +804,30 @@ function setParcelEditorMode(parcel = null) {
     form.dataset.mode = parcel ? "edit" : "create";
     heading.textContent = parcel ? `Edit Parcel ${parcel.id}` : "Register New Parcel";
     description.textContent = parcel
-        ? "Update the recipient and delivery details."
-        : "Add the recipient and delivery details.";
+        ? "Update contact and destination details. Delivery progress is maintained by the assigned driver."
+        : "Tracking ID is generated automatically. New parcels start as Pending.";
     submitButton.innerHTML = parcel
         ? '<i class="bi bi-check2" aria-hidden="true"></i> Save Changes'
         : '<i class="bi bi-plus-circle" aria-hidden="true"></i> Create Parcel';
     clearButton.hidden = Boolean(parcel);
     cancelButton.hidden = !parcel;
+    const driverSelect = document.getElementById("driverName");
+    driverSelect.disabled = Boolean(parcel);
+    document.getElementById("parcelDriverHelp").textContent = parcel
+        ? "Change this parcel’s driver assignment in Dispatcher."
+        : "You can change assignments later in Dispatcher.";
 
     if (parcel) {
-        document.getElementById("trackingId").value = parcel.id;
         document.getElementById("customerName").value = parcel.customer;
         document.getElementById("customerPhone").value = parcel.phone || "";
+        document.getElementById("customerEmail").value = parcel.email || "";
         document.getElementById("destination").value = parcel.destination;
         document.getElementById("driverName").value = parcel.driver;
-        document.getElementById("parcelStatus").value = parcel.status;
         document.getElementById("estimatedDeliveryAt").value = toDateTimeLocalValue(parcel.estimatedDeliveryAt);
-        document.getElementById("trackingId").readOnly = backendApiEnabled;
         if (backendApiEnabled) showParcelTrackingLink(parcel.publicTrackingPath);
     } else {
         form.reset();
         document.getElementById("estimatedDeliveryAt").value = "";
-        document.getElementById("trackingId").readOnly = false;
         document.getElementById("parcelTrackingLinkPanel").hidden = true;
     }
 
@@ -851,21 +839,17 @@ function setParcelEditorMode(parcel = null) {
 function openParcelEditor(parcel) {
     setParcelEditorMode(parcel);
     document.getElementById("parcelEditorCard").scrollIntoView({ block: "start" });
-    document.getElementById("trackingId").focus({ preventScroll: true });
+    document.getElementById("customerName").focus({ preventScroll: true });
 }
 
-function validateParcelForm({ id, customer, phone, destination, driver, status }, currentId = null) {
-    const trackingInput = document.getElementById("trackingId");
+function validateParcelForm({ customer, phone, email, destination, driver }, currentId = null) {
     const customerInput = document.getElementById("customerName");
     const phoneInput = document.getElementById("customerPhone");
+    const emailInput = document.getElementById("customerEmail");
     const destinationInput = document.getElementById("destination");
-    const alreadyExists = parcels.some(parcel =>
-        parcel.id.toLocaleLowerCase() === id.toLocaleLowerCase() && parcel.id !== currentId
-    );
-
-    trackingInput.setCustomValidity(alreadyExists ? "This tracking ID is already in use." : id ? "" : "Enter a tracking ID.");
     customerInput.setCustomValidity(customer ? "" : "Enter the recipient name.");
     phoneInput.setCustomValidity(phone ? "" : "Enter a phone number.");
+    emailInput.setCustomValidity(!email || emailInput.validity.valid ? "" : "Enter a valid email address.");
     destinationInput.setCustomValidity(destination ? "" : "Enter a destination.");
 
     if (!document.getElementById("parcelForm").reportValidity()) {
@@ -873,16 +857,10 @@ function validateParcelForm({ id, customer, phone, destination, driver, status }
     }
 
     const allowedDrivers = Array.from(document.getElementById("driverName").options, option => option.value);
-    if (!allowedDrivers.includes(driver) || !parcelStatuses.includes(status)) {
-        showToast("Choose a valid driver and delivery status.", "error");
+    if (!allowedDrivers.includes(driver)) {
+        showToast("Choose a valid driver.", "error");
         return false;
     }
-
-    if (backendApiEnabled && !currentId && status !== "Pending") {
-        showToast("New parcels start as Pending. Record later delivery statuses after creation.", "warning");
-        return false;
-    }
-
     return true;
 }
 
@@ -892,10 +870,6 @@ document.getElementById("parcelForm").addEventListener(
 
         event.preventDefault();
 
-        const id = document
-            .getElementById("trackingId")
-            .value.trim();
-
         const customer = document
             .getElementById("customerName")
             .value.trim();
@@ -903,6 +877,8 @@ document.getElementById("parcelForm").addEventListener(
         const phone = document
             .getElementById("customerPhone")
             .value.trim();
+
+        const email = document.getElementById("customerEmail").value.trim();
 
         const destination = document
             .getElementById("destination")
@@ -912,14 +888,11 @@ document.getElementById("parcelForm").addEventListener(
             .getElementById("driverName")
             .value;
 
-        const status = document
-            .getElementById("parcelStatus")
-            .value;
         const estimatedDeliveryInput = document.getElementById("estimatedDeliveryAt").value;
         const estimatedDeliveryAt = estimatedDeliveryInput ? new Date(estimatedDeliveryInput).toISOString() : null;
 
         const currentId = editingParcelId;
-        if (!validateParcelForm({ id, customer, phone, destination, driver, status }, currentId)) return;
+        if (!validateParcelForm({ customer, phone, email, destination, driver }, currentId)) return;
 
         const submitButton = document.getElementById("parcelSubmitButton");
         submitButton.disabled = true;
@@ -936,18 +909,17 @@ document.getElementById("parcelForm").addEventListener(
                 const selectedDriver = drivers.find(item => item.name === driver);
                 const updated = await apiRequest(`/api/parcels/${encodeURIComponent(currentId)}`, {
                     method: "PATCH",
-                    body: JSON.stringify({ recipient: customer, phone, destination, status, estimatedDeliveryAt, driverId: selectedDriver?.id || null })
+                    body: JSON.stringify({ recipient: customer, phone, recipientEmail: email, destination, estimatedDeliveryAt })
                 });
                 Object.assign(parcel, mapApiParcel(updated));
                 await loadBackendData();
             } else {
-                Object.assign(parcel, { id, customer, phone, destination, driver });
-                if (parcel.status !== status) await updateParcelStatus(parcel, status);
-                else refreshDashboard();
+                Object.assign(parcel, { customer, phone, email, destination, driver });
+                refreshDashboard();
             }
 
             setParcelEditorMode();
-            showToast(`Parcel ${id} updated successfully.`, "success");
+            showToast(`Parcel ${currentId} updated successfully.`, "success");
             return;
         }
 
@@ -955,28 +927,29 @@ document.getElementById("parcelForm").addEventListener(
             const selectedDriver = drivers.find(item => item.name === driver);
             const created = await apiRequest("/api/parcels", {
                 method: "POST",
-                body: JSON.stringify({ trackingId: id, recipient: customer, phone, destination, status, estimatedDeliveryAt, driverId: selectedDriver?.id || null })
+                body: JSON.stringify({ recipient: customer, phone, recipientEmail: email, destination, estimatedDeliveryAt, driverId: selectedDriver?.id || null })
             });
             await loadBackendData();
-            showParcelTrackingLink(created.publicTrackingPath);
-            showToast(`Parcel ${id} created successfully.`, "success");
             setParcelEditorMode();
+            showParcelTrackingLink(created.publicTrackingPath);
+            showToast(`Parcel ${created.trackingId} created successfully.`, "success");
             return;
         }
 
         parcels.push({
-            id,
+            id: createLocalTrackingId(),
             customer,
             phone,
+            email,
             destination,
             driver,
-            status,
+            status: "Pending",
             history: [{ status: "Parcel Registered", time: new Date().toISOString(), isInferred: false }]
         });
 
         refreshDashboard();
         setParcelEditorMode();
-        showToast(`Parcel ${id} created successfully.`, "success");
+        showToast("Parcel created with Pending status.", "success");
         } catch (error) {
             showToast(error.message || "Could not save the parcel.", "error");
         } finally {
@@ -994,40 +967,13 @@ function showParcelTrackingLink(path) {
     document.getElementById("parcelTrackingLinkPanel").hidden = false;
 }
 
-document.getElementById("copyParcelTrackingLink").addEventListener("click", async () => {
-    const anchor = document.getElementById("parcelTrackingLink");
-    if (!anchor.href || anchor.href.endsWith("#")) return;
-    try {
-        await navigator.clipboard.writeText(anchor.href);
-        showToast("Customer tracking link copied.", "success");
-    } catch {
-        showToast("Copy was blocked by the browser. Select and copy the tracking link manually.", "warning");
-    }
-});
-
-document.getElementById("parcelTable").addEventListener("click", async event => {
-    const button = event.target.closest("[data-copy-tracking-path]");
-    if (!button) return;
-    const link = new URL(button.dataset.copyTrackingPath, window.location.origin).href;
-    try {
-        await navigator.clipboard.writeText(link);
-        showToast("Customer tracking link copied.", "success");
-    } catch {
-        showToast(link, "info");
-    }
-});
-
-document.getElementById("trackingId").addEventListener("input", event => {
-    event.target.setCustomValidity("");
-});
-
 document.getElementById("clearParcelForm").addEventListener("click", () => {
     setParcelEditorMode();
 });
 
 document.getElementById("cancelParcelEdit").addEventListener("click", () => {
     setParcelEditorMode();
-    document.getElementById("trackingId").focus();
+    document.getElementById("customerName").focus();
 });
 
 
@@ -1047,64 +993,11 @@ document.getElementById("statusFilter").addEventListener(
 );
 
 
-// 14. UPDATE PARCEL STATUS
-
-document.getElementById("parcelTable").addEventListener(
-    "change",
-    async function(event) {
-
-        if (!event.target.classList.contains("status-update")) {
-            return;
-        }
-
-        const id = event.target.dataset.id;
-
-        const newStatus = event.target.value;
-
-        const parcel = parcels.find(p => p.id === id);
-
-        if (parcel) {
-
-            if (!parcelStatuses.includes(newStatus)) {
-                showToast("Choose a valid delivery status.", "error");
-                renderParcelTable();
-                return;
-            }
-
-            const saved = await updateParcelStatus(parcel, newStatus);
-            if (saved) showToast(`Parcel ${id} status updated to ${newStatus}.`, "success");
-        }
-    }
-);
-
-
 // 15. DELETE PARCEL
 
 document.getElementById("parcelTable").addEventListener(
     "click",
     async function(event) {
-
-        const failureButton = event.target.closest("[data-record-failure]");
-        if (failureButton) {
-            openFailureAttemptDialog(failureButton.dataset.recordFailure);
-            return;
-        }
-
-        const viewFailureButton = event.target.closest("[data-view-failure]");
-        if (viewFailureButton) {
-            const parcel = parcels.find(item => item.id === viewFailureButton.dataset.viewFailure);
-            if (!parcel) return;
-            try {
-                const details = await apiRequest(`/api/parcels/${encodeURIComponent(parcel.id)}/failure`);
-                const existing = document.getElementById(`failure-details-${CSS.escape(parcel.id)}`);
-                existing?.remove();
-                const row = document.createElement("tr");
-                row.id = `failure-details-${parcel.id.replace(/[^A-Za-z0-9_-]/g, "-")}`;
-                row.innerHTML = `<td colspan="6"><div class="failure-details-inline"><strong>${escapeHTML(details.failure_reason || "Failure reason unavailable")}</strong><span>Attempt: ${escapeHTML(details.failed_attempt_at ? new Date(details.failed_attempt_at).toLocaleString() : "Date unavailable")}</span>${details.failure_customer_note ? `<p>Customer note: ${escapeHTML(details.failure_customer_note)}</p>` : ""}${details.failure_internal_note ? `<p>Internal note: ${escapeHTML(details.failure_internal_note)}</p>` : ""}${details.proofs.map(proof => `<a href="${escapeHTML(proof.url)}" target="_blank" rel="noopener noreferrer">View proof (${escapeHTML(proof.filename)})</a>`).join("")}</div></td>`;
-                viewFailureButton.closest("tr").after(row);
-            } catch (error) { showToast(error.message || "Failure details could not be loaded.", "error"); }
-            return;
-        }
 
         const editButton = event.target.closest("[data-edit]");
         if (editButton) {
@@ -1122,7 +1015,7 @@ document.getElementById("parcelTable").addEventListener(
         }
 
         if (event.target.closest("[data-open-parcel-form]")) {
-            document.getElementById("trackingId").focus();
+            document.getElementById("customerName").focus();
             document.getElementById("parcelEditorCard").scrollIntoView({ block: "start" });
             return;
         }
@@ -1163,71 +1056,6 @@ document.getElementById("parcelTable").addEventListener(
     }
 );
 
-let failureDialogParcelId = null;
-function openFailureAttemptDialog(trackingId) {
-    failureDialogParcelId = trackingId;
-    document.getElementById("failureTrackingId").value = trackingId;
-    document.getElementById("failureAttemptForm").reset();
-    document.getElementById("failureAttemptError").hidden = true;
-    document.getElementById("failureDialogTitle").textContent = `Record failed attempt for ${trackingId}`;
-    document.getElementById("failureAttemptDialog").hidden = false;
-    document.body.classList.add("driver-confirm-open");
-    document.getElementById("failureReason").focus();
-}
-
-function closeFailureAttemptDialog() {
-    const id = failureDialogParcelId;
-    document.getElementById("failureAttemptDialog").hidden = true;
-    document.body.classList.remove("driver-confirm-open");
-    failureDialogParcelId = null;
-    const button = Array.from(document.querySelectorAll("[data-record-failure]"))
-        .find(item => item.dataset.recordFailure === id);
-    button?.focus();
-}
-
-document.getElementById("closeFailureDialog").addEventListener("click", closeFailureAttemptDialog);
-document.getElementById("cancelFailureDialog").addEventListener("click", closeFailureAttemptDialog);
-document.querySelector("[data-dismiss-failure-dialog]").addEventListener("click", closeFailureAttemptDialog);
-document.getElementById("failureAttemptDialog").addEventListener("keydown", event => {
-    if (event.key === "Escape") { event.preventDefault(); closeFailureAttemptDialog(); }
-});
-
-async function fileAsBase64(file) {
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    let binary = "";
-    for (let index = 0; index < bytes.length; index += 0x8000) binary += String.fromCharCode(...bytes.subarray(index, index + 0x8000));
-    return btoa(binary);
-}
-
-document.getElementById("failureAttemptForm").addEventListener("submit", async event => {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!form.reportValidity()) return;
-    const submit = document.getElementById("submitFailureAttempt");
-    const errorRegion = document.getElementById("failureAttemptError");
-    submit.disabled = true;
-    try {
-        const file = document.getElementById("failureProof").files[0];
-        const proof = file ? { filename: file.name, contentType: file.type, base64: await fileAsBase64(file) } : null;
-        await apiRequest(`/api/parcels/${encodeURIComponent(failureDialogParcelId)}/failure`, {
-            method: "POST",
-            body: JSON.stringify({
-                reason: document.getElementById("failureReason").value,
-                customerNote: document.getElementById("failureCustomerNote").value,
-                internalNote: document.getElementById("failureInternalNote").value,
-                proof
-            })
-        });
-        const trackingId = failureDialogParcelId;
-        closeFailureAttemptDialog();
-        await loadBackendData();
-        showToast(`Failed delivery attempt recorded for ${trackingId}.`, "success");
-    } catch (error) {
-        errorRegion.textContent = error.message || "The failed attempt could not be saved.";
-        errorRegion.hidden = false;
-    } finally { submit.disabled = false; }
-});
-
 
 // 16. SIDEBAR NAVIGATION
 
@@ -1236,7 +1064,6 @@ const pageNames = {
     parcels: "Parcel Management",
     dispatcher: "Dispatcher",
     drivers: "Driver Management",
-    tracking: "Customer Tracking",
     reports: "Delivery Reports"
 };
 
@@ -1245,7 +1072,6 @@ const pageRoutes = {
     parcels: "/admin/parcels",
     dispatcher: "/admin/dispatcher",
     drivers: "/admin/drivers",
-    tracking: "/admin/tracking",
     reports: "/admin/reports"
 };
 let isRestoringPageFromHistory = false;
@@ -1365,48 +1191,7 @@ logoutButton?.addEventListener("click", async () => {
 });
 
 
-// 17. ADD PARCEL BUTTON ON DASHBOARD
-
-document.getElementById("goToParcels").addEventListener(
-    "click",
-    function() {
-
-        document.querySelector('[data-page="parcels"]').click();
-
-        document.getElementById("trackingId").focus();
-    }
-);
-
-document.getElementById("goToDispatcher").addEventListener("click", function() {
-    document.querySelector('[data-page="dispatcher"]').click();
-});
-
-
-// 18. VIEW ALL PARCELS BUTTON
-
-document.getElementById("viewAllParcels").addEventListener(
-    "click",
-    function() {
-
-        document.querySelector('[data-page="parcels"]').click();
-    }
-);
-
-document.getElementById("recentParcelTable").addEventListener("click", function(event) {
-    const trackButton = event.target.closest("[data-track-parcel]");
-
-    if (!trackButton) return;
-
-    const trackingId = trackButton.dataset.trackParcel;
-    document.querySelector('[data-page="tracking"]').click();
-
-    const trackingSearch = document.getElementById("trackingSearch");
-    trackingSearch.value = trackingId;
-    document.getElementById("trackingForm").requestSubmit();
-});
-
-
-// 19. MOBILE SIDEBAR
+// 17. MOBILE SIDEBAR
 
 menuToggle.addEventListener("click", function() {
     if (sidebar.classList.contains("show")) {
@@ -1451,17 +1236,7 @@ document.addEventListener("keydown", event => {
 syncSidebarState();
 
 
-// 20. TODAY'S DATE
-
-document.getElementById("todayDate").textContent =
-    new Date().toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric"
-    });
-
-
-// 21. START THE DASHBOARD
+// 20. START THE DASHBOARD
 
 if (backendApiEnabled) {
     loadBackendData();
@@ -1489,6 +1264,15 @@ function initializeParcelHistory() {
             }
 
             if (
+                parcel.status === "In Transit" ||
+                parcel.status === "Out for Delivery" ||
+                parcel.status === "Delivered" ||
+                parcel.status === "Failed"
+            ) {
+                parcel.history.push({ status: "In Transit", isInferred: true });
+            }
+
+            if (
                 parcel.status === "Out for Delivery" ||
                 parcel.status === "Delivered" ||
                 parcel.status === "Failed"
@@ -1507,43 +1291,6 @@ function initializeParcelHistory() {
     });
 
     if (changed) saveParcels();
-}
-
-
-// 2. UPDATE STATUS AND RECORD HISTORY
-
-function updateParcelStatus(parcel, newStatus) {
-
-    if (parcel.status === newStatus) return false;
-
-    if (typeof backendApiEnabled !== "undefined" && backendApiEnabled) {
-        return (async () => {
-            try {
-                const updated = await apiRequest(`/api/parcels/${encodeURIComponent(parcel.id)}`, {
-                    method: "PATCH", body: JSON.stringify({ status: newStatus })
-                });
-                Object.assign(parcel, mapApiParcel(updated));
-                await loadBackendData();
-                return true;
-            } catch (error) {
-                showToast(error.message || "Could not update parcel status.", "error");
-                await loadBackendData();
-                return false;
-            }
-        })();
-    }
-
-    parcel.status = newStatus;
-    if (!Array.isArray(parcel.history)) parcel.history = [];
-
-    parcel.history.push({
-        status: newStatus,
-        time: new Date().toISOString(),
-        isInferred: false
-    });
-
-    refreshDashboard();
-    return true;
 }
 
 
@@ -1589,7 +1336,7 @@ function renderDispatcher() {
 
     if (filteredParcels.length === 0) {
         const noParcels = total === 0;
-        table.innerHTML = `<tr><td colspan="6"><div class="dispatcher-empty-state">
+        table.innerHTML = `<tr><td colspan="5"><div class="dispatcher-empty-state">
             <i class="bi ${noParcels ? "bi-inbox" : "bi-search"}" aria-hidden="true"></i>
             <strong>${noParcels ? "No parcels to dispatch" : "No matching parcels"}</strong>
             <span>${noParcels ? "New parcels will appear here when they are created." : "Try a different search or adjust the filters."}</span>
@@ -1610,12 +1357,54 @@ function renderDispatcher() {
             <td><span class="tracking-text">${escapeHTML(parcel.id)}</span></td>
             <td><span class="dispatcher-recipient">${escapeHTML(parcel.customer)}</span>${parcel.phone ? `<span class="dispatcher-phone">${escapeHTML(parcel.phone)}</span>` : ""}</td>
             <td>${escapeHTML(parcel.destination)}</td>
-            <td><span class="dispatcher-current-driver ${isUnassigned(parcel) ? "is-unassigned" : ""}"><i class="bi ${isUnassigned(parcel) ? "bi-person-dash" : "bi-person-check"}" aria-hidden="true"></i>${escapeHTML(isUnassigned(parcel) ? "Unassigned" : parcel.driver)}</span></td>
-            <td><label class="visually-hidden" for="dispatch-driver-${escapeHTML(parcel.id)}">Assign driver to ${escapeHTML(parcel.id)}</label><select id="dispatch-driver-${escapeHTML(parcel.id)}" class="form-select driver-assignment" data-id="${escapeHTML(parcel.id)}">${unknownDriverOption}${options}</select></td>
-            <td>${getStatusBadge(parcel.status)}</td>
+            <td><div class="dispatcher-assignment-cell"><span class="dispatcher-current-driver ${isUnassigned(parcel) ? "is-unassigned" : ""}"><i class="bi ${isUnassigned(parcel) ? "bi-person-dash" : "bi-person-check"}" aria-hidden="true"></i>${escapeHTML(isUnassigned(parcel) ? "Unassigned" : parcel.driver)}</span><label class="visually-hidden" for="dispatch-driver-${escapeHTML(parcel.id)}">Assign or change driver for ${escapeHTML(parcel.id)}</label><select id="dispatch-driver-${escapeHTML(parcel.id)}" class="form-select driver-assignment" data-id="${escapeHTML(parcel.id)}">${unknownDriverOption}${options}</select></div></td>
+            <td><div class="dispatcher-status-cell">${getStatusBadge(parcel.status)}${parcel.status === "Failed" ? `<button type="button" class="dispatcher-failure-info" data-view-failure="${escapeHTML(parcel.id)}" aria-label="View failed delivery details for ${escapeHTML(parcel.id)}" title="View failed delivery details"><i class="bi bi-info-circle" aria-hidden="true"></i></button>` : ""}</div></td>
         </tr>`;
     }).join("");
 }
+
+let failureDetailsReturnFocus = null;
+const dispatcherFailureDialog = document.getElementById("dispatcherFailureDetails");
+
+document.getElementById("dispatcherTable").addEventListener("click", async event => {
+    const button = event.target.closest("[data-view-failure]");
+    if (!button) return;
+    failureDetailsReturnFocus = button;
+    button.disabled = true;
+    try {
+        const trackingId = button.dataset.viewFailure;
+        const details = await apiRequest(`/api/parcels/${encodeURIComponent(trackingId)}/failure`);
+        document.getElementById("failureDetailsTracking").textContent = `Tracking ID ${trackingId}`;
+        const proofs = Array.isArray(details.proofs) ? details.proofs : [];
+        const proofContent = proofs.length ? proofs.map(proof => {
+            const url = new URL(proof.url, window.location.origin);
+            url.searchParams.set("inline", "1");
+            const fileType = String(proof.content_type || "");
+            const preview = fileType.startsWith("image/")
+                ? `<img class="failure-proof-image" src="${escapeHTML(url.href)}" alt="Proof for failed parcel ${escapeHTML(trackingId)}">`
+                : fileType === "application/pdf"
+                    ? `<iframe class="failure-proof-pdf" src="${escapeHTML(url.href)}" title="Proof for failed parcel ${escapeHTML(trackingId)}"></iframe>`
+                    : "";
+            return `<div class="failure-proof-item"><strong>${escapeHTML(proof.filename || "Delivery proof")}</strong>${preview}<a href="${escapeHTML(url.href)}" target="_blank" rel="noopener noreferrer">Open attachment in a new tab</a></div>`;
+        }).join("") : '<p class="failure-details-empty">No proof attachment was uploaded.</p>';
+        document.getElementById("failureDetailsContent").innerHTML = `<dl class="failure-details-list"><div><dt>Reason</dt><dd>${escapeHTML(details.failure_reason || "Not recorded")}</dd></div><div><dt>Attempted</dt><dd>${escapeHTML(details.failed_attempt_at ? new Date(details.failed_attempt_at).toLocaleString() : "Date unavailable")}</dd></div></dl><section aria-label="Delivery proof"><h3>Proof</h3>${proofContent}</section>`;
+        dispatcherFailureDialog.showModal();
+        document.getElementById("closeFailureDetails").focus();
+    } catch (error) {
+        showToast(error.message || "Failed delivery details could not be loaded.", "error");
+    } finally { button.disabled = false; }
+});
+
+function closeDispatcherFailureDialog() {
+    if (dispatcherFailureDialog.open) dispatcherFailureDialog.close();
+}
+document.getElementById("closeFailureDetails").addEventListener("click", closeDispatcherFailureDialog);
+document.getElementById("dismissFailureDetails").addEventListener("click", closeDispatcherFailureDialog);
+dispatcherFailureDialog.addEventListener("close", () => {
+    document.getElementById("failureDetailsContent").replaceChildren();
+    failureDetailsReturnFocus?.focus();
+    failureDetailsReturnFocus = null;
+});
 
 
 // 4. ASSIGN DRIVER
@@ -1933,6 +1722,7 @@ function renderDriverDirectory() {
             <td><div class="driver-row-actions">
                 <button class="sc-btn sc-btn-secondary" type="button" data-driver-action="view" data-driver-name="${escapeHTML(driver.name)}" aria-label="View details for ${escapeHTML(driver.name)}"><i class="bi bi-eye" aria-hidden="true"></i><span>View</span></button>
                 ${backendApiEnabled && backendUser?.role !== "admin" ? "" : `<button class="sc-btn sc-btn-ghost" type="button" data-driver-action="edit" data-driver-name="${escapeHTML(driver.name)}" aria-label="Edit ${escapeHTML(driver.name)}"><i class="bi bi-pencil" aria-hidden="true"></i><span>Edit</span></button>
+                ${backendApiEnabled && !driver.accountLinked ? `<button class="sc-btn sc-btn-secondary" type="button" data-driver-action="account" data-driver-name="${escapeHTML(driver.name)}" aria-label="Set up sign in for ${escapeHTML(driver.name)}"><i class="bi bi-person-lock" aria-hidden="true"></i><span>Set up sign in</span></button>` : ""}
                 <button class="sc-btn sc-btn-ghost driver-delete-action" type="button" data-driver-action="delete" data-driver-name="${escapeHTML(driver.name)}" aria-label="Delete ${escapeHTML(driver.name)}"><i class="bi bi-trash3" aria-hidden="true"></i><span>Delete</span></button>`}
             </div></td>
         </tr>`;
@@ -1940,7 +1730,7 @@ function renderDriverDirectory() {
 }
 
 function renderDriver() {
-    const table = document.getElementById("driverTable");
+    const table = document.getElementById("driverAssignedParcels");
     if (!table) return;
 
     const selectedDriver = document.getElementById("driverFilter").value;
@@ -1955,6 +1745,11 @@ function renderDriver() {
         ? (profile.phone || "No phone number provided.")
         : "Add a driver profile to review delivery work.";
     document.getElementById("driverParcelCount").textContent = workload.assigned.toLocaleString();
+    document.getElementById("driverProfileSummary").innerHTML = profile
+        ? `<div class="driver-profile-identity">${profile.portraitAvailable
+            ? `<img src="/api/drivers/${encodeURIComponent(profile.id)}/portrait" alt="Portrait of ${escapeHTML(profile.name)}">`
+            : '<span class="driver-profile-placeholder" aria-hidden="true"><i class="bi bi-person" aria-hidden="true"></i></span>'}<dl><div><dt>Name</dt><dd>${escapeHTML(profile.name)}</dd></div><div><dt>Phone</dt><dd>${escapeHTML(profile.phone || "Not provided")}</dd></div><div><dt>Email</dt><dd>${profile.email ? `<a href="mailto:${escapeHTML(profile.email)}">${escapeHTML(profile.email)}</a>` : "Not provided"}</dd></div><div><dt>Address</dt><dd>${escapeHTML(profile.address || "Not recorded")}</dd></div></dl></div>`
+        : '<p class="driver-profile-empty">Select a driver to view personal details.</p>';
     document.getElementById("selectedDriverActive").textContent = workload.outForDelivery.toLocaleString();
     document.getElementById("selectedDriverDelivered").textContent = workload.delivered.toLocaleString();
     document.getElementById("selectedDriverFailed").textContent = workload.failed.toLocaleString();
@@ -1977,7 +1772,7 @@ function renderDriver() {
         const message = profile
             ? `No parcels are assigned to ${escapeHTML(profile.name)}.`
             : "No driver is selected.";
-        table.innerHTML = `<tr><td colspan="5"><div class="driver-empty-state"><i class="bi bi-inbox" aria-hidden="true"></i><strong>No delivery tasks</strong><span>${message}</span></div></td></tr>`;
+        table.innerHTML = `<tr><td colspan="4"><div class="driver-empty-state"><i class="bi bi-inbox" aria-hidden="true"></i><strong>No assigned parcels</strong><span>${message}</span></div></td></tr>`;
         return;
     }
 
@@ -1987,15 +1782,6 @@ function renderDriver() {
             <td>${escapeHTML(parcel.customer)}</td>
             <td>${escapeHTML(parcel.destination)}</td>
             <td>${getStatusBadge(parcel.status)}</td>
-            <td>
-                <label class="visually-hidden" for="driver-task-${escapeHTML(parcel.id)}">Update status for parcel ${escapeHTML(parcel.id)}</label>
-                <select id="driver-task-${escapeHTML(parcel.id)}" class="form-select driver-status-update" data-id="${escapeHTML(parcel.id)}">
-                    <option value="Pending" ${parcel.status === "Pending" ? "selected" : ""}>Pending</option>
-                    <option value="Out for Delivery" ${parcel.status === "Out for Delivery" ? "selected" : ""}>Out for Delivery</option>
-                    <option value="Delivered" ${parcel.status === "Delivered" ? "selected" : ""}>Delivered</option>
-                    <option value="Failed" ${parcel.status === "Failed" ? "selected" : ""}>Failed</option>
-                </select>
-            </td>
         </tr>
     `).join("");
 }
@@ -2003,9 +1789,10 @@ function renderDriver() {
 let editingDriverName = null;
 
 function clearDriverFieldErrors() {
-    ["driverProfileName", "driverProfilePhone"].forEach(id => {
+    const errorIds = { driverProfileName: "driverNameError", driverProfilePhone: "driverPhoneError", driverProfileAddress: "driverAddressError", driverProfileEmail: "driverEmailError" };
+    Object.entries(errorIds).forEach(([id, errorId]) => {
         const input = document.getElementById(id);
-        const error = document.getElementById(id === "driverProfileName" ? "driverNameError" : "driverPhoneError");
+        const error = document.getElementById(errorId);
         input.setCustomValidity("");
         input.removeAttribute("aria-invalid");
         error.textContent = "";
@@ -2029,6 +1816,8 @@ function openDriverEditor(driver = null) {
     if (driver) {
         document.getElementById("driverProfileName").value = driver.name;
         document.getElementById("driverProfilePhone").value = driver.phone || "";
+        document.getElementById("driverProfileEmail").value = driver.email || "";
+        document.getElementById("driverProfileAddress").value = driver.address || "";
     }
     document.getElementById("driverEditorCard").hidden = false;
     document.getElementById("driverEditorCard").scrollIntoView({ block: "nearest" });
@@ -2057,9 +1846,9 @@ document.getElementById("cancelDriverForm").addEventListener("click", () => {
 document.getElementById("driverSearch").addEventListener("input", renderDriverDirectory);
 document.getElementById("driverFilter").addEventListener("change", renderDriver);
 
-document.querySelectorAll("#driverProfileName, #driverProfilePhone").forEach(input => {
+document.querySelectorAll("#driverProfileName, #driverProfilePhone, #driverProfileAddress, #driverProfileEmail").forEach(input => {
     input.addEventListener("input", () => {
-        const error = document.getElementById(input.id === "driverProfileName" ? "driverNameError" : "driverPhoneError");
+        const error = document.getElementById(({ driverProfileName: "driverNameError", driverProfilePhone: "driverPhoneError", driverProfileAddress: "driverAddressError", driverProfileEmail: "driverEmailError" })[input.id]);
         input.setCustomValidity("");
         input.removeAttribute("aria-invalid");
         error.textContent = "";
@@ -2074,20 +1863,37 @@ document.getElementById("driverForm").addEventListener("submit", async function(
 
     const nameInput = document.getElementById("driverProfileName");
     const phoneInput = document.getElementById("driverProfilePhone");
+    const emailInput = document.getElementById("driverProfileEmail");
+    const addressInput = document.getElementById("driverProfileAddress");
     const name = nameInput.value.trim();
     const phone = phoneInput.value.trim();
+    const email = emailInput.value.trim();
+    const address = addressInput.value.trim();
     const nameError = document.getElementById("driverNameError");
     const phoneError = document.getElementById("driverPhoneError");
+    const addressError = document.getElementById("driverAddressError");
+    const emailError = document.getElementById("driverEmailError");
     const duplicate = drivers.find(driver =>
         driver.name.toLocaleLowerCase() === name.toLocaleLowerCase() && driver.name !== editingDriverName
     );
 
     if (!name) showDriverFieldError(nameInput, nameError, "Enter a driver name.");
     else if (duplicate) showDriverFieldError(nameInput, nameError, "A driver with this name already exists.");
-    if (phone && !/^(?=.*\d)[+0-9().\-\s]{7,30}$/.test(phone)) {
+    const validPhone = /^(?=.*\d)[+0-9().\-\s]{7,30}$/.test(phone);
+    const normalizePhone = value => value.replace(/[^0-9+]/g, "");
+    const duplicatePhone = drivers.find(driver => normalizePhone(driver.phone || "") === normalizePhone(phone) && driver.name !== editingDriverName);
+    if (!phone) showDriverFieldError(phoneInput, phoneError, "Enter the driver's phone number.");
+    else if (!validPhone) {
         showDriverFieldError(phoneInput, phoneError, "Enter a phone number with 7–30 digits and common phone characters.");
+    } else if (duplicatePhone) showDriverFieldError(phoneInput, phoneError, "This phone number is already used by another driver.");
+    if (!address) showDriverFieldError(addressInput, addressError, "Enter the driver's address.");
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) showDriverFieldError(emailInput, emailError, "Enter a valid email address or leave this field blank.");
+    const portraitFile = document.getElementById("driverPortrait").files[0] || null;
+    if (portraitFile && (!['image/jpeg', 'image/png', 'image/webp'].includes(portraitFile.type) || portraitFile.size > 2 * 1024 * 1024)) {
+        showToast("Choose a JPEG, PNG, or WebP portrait no larger than 2 MB.", "warning");
+        return;
     }
-    if (!name || duplicate || (phone && !/^(?=.*\d)[+0-9().\-\s]{7,30}$/.test(phone))) {
+    if (!name || duplicate || !validPhone || duplicatePhone || !address || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
         const formError = document.getElementById("driverFormError");
         formError.textContent = "Fix the highlighted fields, then save again.";
         formError.hidden = false;
@@ -2100,12 +1906,19 @@ document.getElementById("driverForm").addEventListener("submit", async function(
         saveButton.disabled = true;
         const editingName = editingDriverName;
         try {
+            let portrait;
+            if (portraitFile) {
+                const bytes = new Uint8Array(await portraitFile.arrayBuffer());
+                let binary = "";
+                for (let offset = 0; offset < bytes.length; offset += 0x8000) binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+                portrait = { contentType: portraitFile.type, base64: btoa(binary) };
+            }
             if (editingName) {
                 const profile = drivers.find(driver => driver.name === editingName);
                 if (!profile) throw new Error("This driver profile is no longer available.");
-                await apiRequest(`/api/drivers/${encodeURIComponent(profile.id)}`, { method: "PATCH", body: JSON.stringify({ name, phone }) });
+                await apiRequest(`/api/drivers/${encodeURIComponent(profile.id)}`, { method: "PATCH", body: JSON.stringify({ name, phone, email, address, ...(portrait ? { portrait } : {}) }) });
             } else {
-                await apiRequest("/api/drivers", { method: "POST", body: JSON.stringify({ name, phone }) });
+                await apiRequest("/api/drivers", { method: "POST", body: JSON.stringify({ name, phone, email, address, ...(portrait ? { portrait } : {}) }) });
             }
             await loadBackendData();
             hideDriverEditor();
@@ -2130,6 +1943,8 @@ document.getElementById("driverForm").addEventListener("submit", async function(
         const previousName = profile.name;
         profile.name = name;
         profile.phone = phone;
+        profile.email = email;
+        profile.address = address;
         if (previousName !== name) {
             parcels.filter(parcel => parcel.driver === previousName).forEach(parcel => {
                 parcel.driver = name;
@@ -2148,7 +1963,9 @@ document.getElementById("driverForm").addEventListener("submit", async function(
     drivers.push({
         id: `driver-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         name,
-        phone
+        phone,
+        email,
+        address
     });
     saveDrivers();
     syncDriverSelects();
@@ -2173,42 +1990,55 @@ document.getElementById("driverDirectoryTable").addEventListener("click", event 
         document.getElementById("driverDetailsCard").scrollIntoView({ block: "start" });
     } else if (button.dataset.driverAction === "edit") {
         openDriverEditor(driver);
+    } else if (button.dataset.driverAction === "account") {
+        openDriverAccountEditor(driver);
     } else if (button.dataset.driverAction === "delete") {
         openDriverDeleteConfirmation(driver);
     }
 });
 
+let driverAccountTarget = null;
+function openDriverAccountEditor(driver) {
+    driverAccountTarget = driver;
+    const form = document.getElementById("driverAccountForm");
+    form.reset();
+    document.getElementById("driverAccountDescription").textContent = `Create a sign-in account linked to ${driver.name}. The driver will use /driver/login.`;
+    document.getElementById("driverAccountError").hidden = true;
+    document.getElementById("driverAccountEditor").hidden = false;
+    document.getElementById("driverAccountEditor").scrollIntoView({ block: "nearest" });
+    document.getElementById("driverAccountEmail").focus({ preventScroll: true });
+}
+
+document.getElementById("cancelDriverAccount").addEventListener("click", () => {
+    document.getElementById("driverAccountEditor").hidden = true;
+    document.getElementById("driverAccountForm").reset();
+    driverAccountTarget = null;
+});
+
+document.getElementById("driverAccountForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!backendApiEnabled || backendUser?.role !== "admin" || !driverAccountTarget || !event.currentTarget.reportValidity()) return;
+    const button = document.getElementById("saveDriverAccount");
+    const error = document.getElementById("driverAccountError");
+    button.disabled = true;
+    error.hidden = true;
+    try {
+        await apiRequest("/api/users", { method: "POST", body: JSON.stringify({ email: document.getElementById("driverAccountEmail").value.trim(), password: document.getElementById("driverAccountPassword").value, role: "driver", driverId: driverAccountTarget.id }) });
+        const name = driverAccountTarget.name;
+        document.getElementById("driverAccountEditor").hidden = true;
+        document.getElementById("driverAccountForm").reset();
+        driverAccountTarget = null;
+        await loadBackendData();
+        showToast(`Driver sign-in for ${name} was created.`, "success");
+    } catch (requestError) {
+        error.textContent = requestError.message || "Could not create the driver account.";
+        error.hidden = false;
+    } finally { button.disabled = false; }
+});
+
 document.getElementById("driverDirectoryTable").addEventListener("click", event => {
     if (event.target.closest("[data-open-driver-form]")) openDriverEditor();
 });
-
-// 6. DRIVER SELECTION AND EXISTING DELIVERY STATUS WORKFLOW
-
-
-// 6. DRIVER SELECTION
-
-// 7. DRIVER STATUS UPDATE
-
-document.getElementById("driverTable").addEventListener(
-    "change",
-    async function(event) {
-
-        if (!event.target.classList.contains("driver-status-update")) {
-            return;
-        }
-
-        const id = event.target.dataset.id;
-
-        const newStatus = event.target.value;
-
-        const parcel = parcels.find(p => p.id === id);
-
-        if (!parcel) return;
-
-        if (await updateParcelStatus(parcel, newStatus)) showToast("Delivery status updated successfully.", "success");
-
-    }
-);
 
 let pendingDriverDeleteName = null;
 
@@ -2362,263 +2192,6 @@ document.getElementById("driverDeleteConfirm").addEventListener("keydown", funct
 });
 
 
-// 8. CUSTOMER TRACKING FORM
-
-const trackingSearchInput = document.getElementById("trackingSearch");
-const trackingSearchError = document.getElementById("trackingSearchError");
-
-trackingSearchInput.addEventListener("input", () => {
-    trackingSearchInput.removeAttribute("aria-invalid");
-    trackingSearchError.hidden = true;
-    trackingSearchError.textContent = "";
-});
-
-document.getElementById("trackingForm").addEventListener("submit", function(event) {
-    event.preventDefault();
-    const trackingId = trackingSearchInput.value.trim().toLocaleLowerCase();
-    const result = document.getElementById("trackingResult");
-    trackingSearchError.hidden = true;
-    trackingSearchError.textContent = "";
-    trackingSearchInput.removeAttribute("aria-invalid");
-
-    if (!trackingId) {
-        trackingSearchError.textContent = "Enter a tracking ID to search for a parcel.";
-        trackingSearchError.hidden = false;
-        trackingSearchInput.setAttribute("aria-invalid", "true");
-        trackingSearchInput.focus();
-        result.innerHTML = "";
-        return;
-    }
-
-    const parcel = parcels.find(item => String(item.id).trim().toLocaleLowerCase() === trackingId);
-    if (!parcel) {
-        result.innerHTML = `
-            <section class="tracking-error-state" role="alert" aria-labelledby="trackingNotFoundTitle">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <h3 id="trackingNotFoundTitle">We couldn't find that parcel</h3>
-                <p>Check the Tracking ID and try again.</p>
-            </section>`;
-        return;
-    }
-
-    renderTrackingResult(parcel);
-});
-
-
-// 9. DISPLAY CUSTOMER TRACKING RESULT
-
-function renderTrackingResult(parcel) {
-    const result = document.getElementById("trackingResult");
-    const customerStatus = getCustomerStatusLabel(parcel.status);
-    const historyEntries = getCustomerHistoryEntries(parcel);
-    const hasInferredHistory = Array.isArray(parcel.history) && parcel.history.some(entry => entry && entry.isInferred === true);
-    const historyHTML = historyEntries.length
-        ? historyEntries.map(item => `
-            <li class="timeline-item">
-                <span class="timeline-dot" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
-                <div>
-                    <h4>${escapeHTML(item.label)}</h4>
-                    <time datetime="${escapeHTML(item.time || "")}">${escapeHTML(item.formattedDate)}</time>
-                </div>
-            </li>`).join("")
-        : `<li class="tracking-history-empty">${hasInferredHistory ? "No verified delivery history is available; the current status is shown above." : "No delivery history is available yet."}</li>`;
-
-    const assignedDriver = parcel.driver && parcel.driver !== "Not Assigned"
-        ? escapeHTML(parcel.driver)
-        : "Not assigned";
-    const driverProfile = drivers.find(driver => driver.name === parcel.driver);
-    const existingRating = ratings.find(rating => rating.parcelId.toLocaleLowerCase() === String(parcel.id).toLocaleLowerCase());
-    const ratingSection = renderCustomerRatingSection(parcel, driverProfile, existingRating);
-
-    result.innerHTML = `
-        <article class="tracking-result-card" aria-labelledby="trackingParcelTitle">
-            <header class="tracking-result-header">
-                <div>
-                    <span class="tracking-result-label">Tracking ID</span>
-                    <h3 class="tracking-text" id="trackingParcelTitle">${escapeHTML(parcel.id)}</h3>
-                </div>
-                <span class="status-badge ${parcel.status === "Delivered" ? "status-delivered" : parcel.status === "Failed" ? "status-failed" : parcel.status === "Out for Delivery" ? "status-out-for-delivery" : "status-pending"}">${escapeHTML(customerStatus)}</span>
-            </header>
-
-            <dl class="tracking-meta">
-                <div><dt>Recipient</dt><dd>${escapeHTML(parcel.customer)}</dd></div>
-                <div><dt>Destination</dt><dd>${escapeHTML(parcel.destination)}</dd></div>
-                <div><dt>Assigned driver</dt><dd>${assignedDriver}</dd></div>
-                <div><dt>Current status</dt><dd>${escapeHTML(customerStatus)}</dd></div>
-            </dl>
-
-            <section class="tracking-history" aria-labelledby="trackingHistoryHeading">
-                <div class="tracking-section-heading">
-                    <h4 id="trackingHistoryHeading">Delivery history</h4>
-                    <span>Oldest first</span>
-                </div>
-                <ol class="tracking-timeline">${historyHTML}</ol>
-            </section>
-
-            ${ratingSection}
-        </article>`;
-}
-
-function getCustomerStatusLabel(status) {
-    return status === "Out for Delivery" ? "In Transit" : status;
-}
-
-function getCustomerHistoryEntries(parcel) {
-    const customerLabels = {
-        "Parcel Registered": "Parcel registered",
-        "Pending": "Pending",
-        "Out for Delivery": "In Transit",
-        "Delivered": "Delivered",
-        "Failed": "Delivery attempt failed"
-    };
-
-    return (Array.isArray(parcel.history) ? parcel.history : [])
-        .map((entry, index) => {
-            if (!entry || typeof entry.status !== "string") return null;
-            if (entry.isInferred === true) return null;
-            const label = customerLabels[entry.status];
-            if (!label) return null;
-            const date = entry.time ? new Date(entry.time) : new Date(Number.NaN);
-            const validTime = !Number.isNaN(date.getTime());
-            const verifiedTime = entry.isInferred === false && validTime;
-            return {
-                label,
-                time: verifiedTime ? date.toISOString() : "",
-                sortTime: verifiedTime ? date.getTime() : Number.MAX_SAFE_INTEGER,
-                index,
-                formattedDate: verifiedTime
-                    ? date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })
-                    : entry.isInferred === false ? "Date unavailable" : "Date not verified"
-            };
-        })
-        .filter(Boolean)
-        .sort((first, second) => first.sortTime - second.sortTime || first.index - second.index);
-}
-
-function renderCustomerRatingSection(parcel, driverProfile, existingRating) {
-    if (backendApiEnabled) {
-        if (existingRating) {
-            return `<section class="customer-rating-panel" aria-labelledby="customerRatingHeading"><h4 id="customerRatingHeading">Customer rating</h4><p>Rating saved: <strong>${Number(existingRating.value)} out of 5 stars</strong>.</p></section>`;
-        }
-        if (parcel.status !== "Delivered") return "";
-        const trackingPath = parcel.publicTrackingPath;
-        return `<section class="customer-rating-panel" aria-labelledby="customerRatingHeading"><h4 id="customerRatingHeading">Customer rating</h4><p>Customers can submit one rating from the secure customer tracking page.</p>${trackingPath ? `<a href="${escapeHTML(trackingPath)}" target="_blank" rel="noopener noreferrer">Open customer tracking page</a>` : ""}</section>`;
-    }
-    if (existingRating) {
-        return `<section class="customer-rating-panel" aria-labelledby="customerRatingHeading">
-            <h4 id="customerRatingHeading">Driver rating</h4>
-            <p class="customer-rating-confirmation" role="status"><i class="bi bi-check-circle-fill" aria-hidden="true"></i> Rating submitted: <strong>${existingRating.value} out of 5 stars</strong>.</p>
-        </section>`;
-    }
-
-    if (parcel.status !== "Delivered") return "";
-
-    if (!driverProfile) {
-        return `<section class="customer-rating-panel" aria-labelledby="customerRatingHeading">
-            <h4 id="customerRatingHeading">Rate your delivery</h4>
-            <p>${!parcel.driver || parcel.driver === "Not Assigned" ? "This parcel has no assigned driver to rate." : "This parcel's assigned driver profile is unavailable."}</p>
-        </section>`;
-    }
-
-    if (!ratingStorageAvailable) {
-        return `<section class="customer-rating-panel" aria-labelledby="customerRatingHeading">
-            <h4 id="customerRatingHeading">Rate your delivery</h4>
-            <p>Ratings cannot be saved in this browser right now. Please try again later.</p>
-        </section>`;
-    }
-
-    const starOptions = [1, 2, 3, 4, 5].map(value => `
-        <label class="customer-rating-option" data-value="${value}" for="customerRating${value}">
-            <input class="customer-rating-input" id="customerRating${value}" type="radio" name="customerRating" value="${value}" required>
-            <span class="customer-rating-star"><i class="bi bi-star-fill" aria-hidden="true"></i><span class="visually-hidden">${value} ${value === 1 ? "star" : "stars"}</span></span>
-        </label>`).join("");
-
-    return `<section class="customer-rating-panel" aria-labelledby="customerRatingHeading">
-        <h4 id="customerRatingHeading">Rate your delivery</h4>
-        <p>Your parcel was delivered by ${escapeHTML(driverProfile.name)}. Share a rating for this delivery.</p>
-        <form id="customerRatingForm" data-parcel-id="${escapeHTML(parcel.id)}" data-driver-id="${escapeHTML(driverProfile.id)}" data-driver-name="${escapeHTML(driverProfile.name)}" novalidate>
-            <fieldset class="customer-rating-fieldset" aria-describedby="customerRatingHelp customerRatingError">
-                <legend>Choose a rating from 1 to 5 stars</legend>
-                <div class="customer-rating-stars">${starOptions}</div>
-            </fieldset>
-            <label class="form-label" for="customerRatingFeedback">Feedback <span class="text-muted fw-normal">(optional)</span></label>
-            <textarea class="form-control customer-rating-feedback" id="customerRatingFeedback" name="feedback" maxlength="500" rows="3" aria-describedby="customerRatingHelp"></textarea>
-            <small class="form-text" id="customerRatingHelp">One rating is allowed for each delivered parcel. Do not include private contact details.</small>
-            <p class="customer-rating-error" id="customerRatingError" role="alert" hidden></p>
-            <button class="sc-btn sc-btn-primary customer-rating-submit" type="submit"><i class="bi bi-star" aria-hidden="true"></i> Submit rating</button>
-        </form>
-    </section>`;
-}
-
-document.getElementById("trackingResult").addEventListener("submit", event => {
-    const form = event.target.closest("#customerRatingForm");
-    if (!form) return;
-    event.preventDefault();
-
-    const parcelId = form.dataset.parcelId;
-    const parcel = parcels.find(item => String(item.id).toLocaleLowerCase() === parcelId.toLocaleLowerCase());
-    const currentDriver = parcel && drivers.find(driver => driver.name === parcel.driver);
-    const selectedRating = form.querySelector('input[name="customerRating"]:checked');
-    const error = form.querySelector("#customerRatingError");
-    error.hidden = true;
-    error.textContent = "";
-
-    if (!parcel || parcel.status !== "Delivered") {
-        error.textContent = "A rating is available only after this parcel is delivered.";
-        error.hidden = false;
-        return;
-    }
-    if (!currentDriver || currentDriver.id !== form.dataset.driverId) {
-        error.textContent = "The parcel's assigned driver changed. Search for this parcel again before rating it.";
-        error.hidden = false;
-        return;
-    }
-    if (hasParcelRating(parcel.id)) {
-        renderTrackingResult(parcel);
-        showToast("A rating has already been submitted for this parcel.", "info");
-        return;
-    }
-    if (!selectedRating) {
-        error.textContent = "Choose a star rating before submitting.";
-        error.hidden = false;
-        form.querySelector(".customer-rating-input").focus();
-        return;
-    }
-    if (!ratingStorageAvailable) {
-        error.textContent = "Ratings cannot be saved in browser storage right now.";
-        error.hidden = false;
-        return;
-    }
-
-    const rating = {
-        id: `rating-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        parcelId: String(parcel.id),
-        driverId: currentDriver.id,
-        driverName: currentDriver.name,
-        value: Number(selectedRating.value),
-        feedback: form.querySelector("#customerRatingFeedback").value.trim(),
-        submittedAt: new Date().toISOString()
-    };
-    ratings.push(rating);
-    if (!saveRatings()) {
-        ratings.pop();
-        return;
-    }
-
-    refreshDashboard();
-    renderTrackingResult(parcel);
-    showToast("Thank you. Your delivery rating was submitted.", "success");
-});
-
-document.getElementById("trackingResult").addEventListener("change", event => {
-    if (!event.target.matches(".customer-rating-input")) return;
-    const selectedValue = Number(event.target.value);
-    event.target.form.querySelectorAll(".customer-rating-option").forEach(option => {
-        option.classList.toggle("is-selected", Number(option.dataset.value) <= selectedValue);
-    });
-});
-
-
 // 10. FILTERED REPORTS AND DELIVERY ANALYTICS
 
 let reportChart = null;
@@ -2693,10 +2266,11 @@ function parcelMatchesReportDateRange(parcel, dateFrom, dateTo) {
 }
 
 function getReportMetrics(reportParcels) {
-    const metrics = { total: reportParcels.length, delivered: 0, pending: 0, outForDelivery: 0, failed: 0, other: 0 };
+    const metrics = { total: reportParcels.length, delivered: 0, pending: 0, inTransit: 0, outForDelivery: 0, failed: 0, other: 0 };
     reportParcels.forEach(parcel => {
         if (parcel.status === "Delivered") metrics.delivered += 1;
         else if (parcel.status === "Pending") metrics.pending += 1;
+        else if (parcel.status === "In Transit") metrics.inTransit += 1;
         else if (parcel.status === "Out for Delivery") metrics.outForDelivery += 1;
         else if (parcel.status === "Failed") metrics.failed += 1;
         else metrics.other += 1;
@@ -2734,11 +2308,12 @@ function renderReportChart(metrics) {
         return;
     }
 
-    const labels = ["Delivered", "Pending", "Out for Delivery", "Failed"];
-    const values = [metrics.delivered, metrics.pending, metrics.outForDelivery, metrics.failed];
+    const labels = ["Delivered", "Pending", "In Transit", "Out for Delivery", "Failed"];
+    const values = [metrics.delivered, metrics.pending, metrics.inTransit, metrics.outForDelivery, metrics.failed];
     const colors = [
         getDesignColor("--status-delivered-text"),
         getDesignColor("--status-pending-text"),
+        getDesignColor("--status-transit-text"),
         getDesignColor("--status-transit-text"),
         getDesignColor("--status-failed-text")
     ];

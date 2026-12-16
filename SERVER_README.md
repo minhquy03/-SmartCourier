@@ -13,13 +13,17 @@ This runs the HTML/Bootstrap/vanilla-JavaScript Admin Portal and the public Cust
 
 The initial admin can create Dispatcher, Driver, Customer, and additional Admin accounts through `POST /api/users`; public self-registration is intentionally disabled so users cannot grant themselves elevated roles. Drivers must be linked to an existing driver profile. All account passwords must be at least 12 characters.
 
+### Driver Portal
+
+Admins can create a Driver sign-in from Admin → Driver Management → **Set up sign in** on an unlinked driver profile. The account is bound to that existing profile; drivers cannot self-register or choose parcels. Drivers sign in at `http://127.0.0.1:3000/driver/login`; `/driver` is protected by a server-side role check. The Driver Portal loads only parcels assigned to the signed-in profile, permits forward status progression, records failed attempts with a structured reason/customer-safe note/optional proof, and lists status events submitted by that driver account. Internal notes and proof retrieval remain restricted to Admin/Dispatcher. No database migration is needed for these routes.
+
 ## REST API
 
 All successful API responses use `{ "data": ... }` (logout returns `204`); failures use `{ "error": { "code", "message", "details?" } }`. Protected API routes accept `Authorization: Bearer <token>` for existing clients and the Admin Portal uses an HttpOnly, SameSite=Strict JWT cookie. Cookie-authenticated mutations require a same-origin `Origin`; production cookies are Secure. Tokens expire after `JWT_EXPIRES_IN` (default one hour). `401` means authentication is missing/invalid, `403` means the authenticated role cannot perform the operation, `404` means the record is missing, `409` means a uniqueness/reference/business conflict, and `400` means invalid input.
 
 | Method and route | Access | Purpose |
 |---|---|---|
-| `GET /api/health` | Local | Server and database health |
+| `GET /api/health` | Local | Database connectivity plus pending-migration and required-status readiness; read-only, never applies migrations |
 | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/change-password` | Public / signed in | Login, clear browser session, current account, change password |
 | `GET /api/users`, `POST /api/users`, `DELETE /api/users/:id` | Admin | List/provision accounts and remove an account (cannot remove the current admin session) |
 | `GET /api/parcels` | Signed in | Search/filter; Drivers see only assigned parcels |
@@ -30,6 +34,7 @@ All successful API responses use `{ "data": ... }` (logout returns `204`); failu
 | `GET /api/drivers`, `POST /api/drivers`, `PATCH /api/drivers/:id`, `DELETE /api/drivers/:id` | Read: Admin/Dispatcher; write: Admin | Driver profiles and actual assignment workload |
 | `GET /api/dispatch/overview`, `PATCH /api/parcels/:trackingId/assignment` | Admin/Dispatcher | Dispatch counts and assign/reassign/unassign |
 | `PATCH /api/driver/parcels/:trackingId/status` | Assigned Driver | Update only a parcel assigned to that driver's account |
+| `POST /api/parcels/:trackingId/redelivery` | Admin/Dispatcher or assigned Driver | Explicitly restarts a Failed parcel at In Transit and retains the previous failure data/history |
 | `GET /api/tracking/:trackingId` | Admin/Dispatcher | Internal tracking lookup; public callers must use an unguessable token |
 | `GET /api/public/tracking/:token` | Public, rate limited | Allowlisted customer-safe tracking fields and verified status/created timeline only |
 | `GET /api/customer/parcels/:trackingId/rating` | Linked Customer | Read only that Customer's saved rating or confirm no rating yet |
@@ -40,7 +45,8 @@ All successful API responses use `{ "data": ... }` (logout returns `204`); failu
 ## Data and safety rules
 
 - Customers can open `/track/:token` without logging in. After a parcel is Delivered, a linked Customer account may optionally sign in to submit one 1–5 rating with optional feedback; saved ratings display on refresh. Customer accounts are provisioned by an Admin, and the customer tracking page does not read admin localStorage.
-- Database statuses preserve the current frontend values exactly: `Pending`, `Out for Delivery`, `Delivered`, `Failed`.
+- Delivery statuses are `Pending`, `In Transit`, `Out for Delivery`, `Delivered`, and `Failed`. Migration `005_delivery_workflow.sql` adds the In Transit enum value without rewriting parcel records or event history. It has been applied to the current development database; apply it to other databases before using the new status there.
+- Migration `006_contact_and_driver_profiles.sql` adds optional parcel recipient email and driver email, address, and portrait columns. It is additive: existing rows are not rewritten, and existing drivers without a recorded address display “Not recorded.” It has been applied to the current development database; apply it to other databases before using these profile fields there.
 - `/`, `/index.html`, and `/admin/*` management pages require a current Admin or Dispatcher cookie session; the server verifies the JWT and current user role before returning the admin shell. Direct route refreshes are supported for Dashboard, Parcels, Dispatcher, Drivers, Tracking, and Reports. Unknown admin subroutes are not mapped to a fabricated module.
 - Public tracking uses a backend-generated 32-byte random URL-safe token stored in additive nullable `parcels.public_tracking_token`, with a partial unique index. Migration `002_public_tracking_token.sql` preserves every parcel and existing Tracking ID; the migration runner assigns one token only to rows where it is still null. New API-created and imported parcels receive a token at creation. Tokens do not rotate on application startup. Authorized Admin/Dispatcher parcel responses may include a relative tracking path; customer responses never return the token, phone, internal driver fields, private notes, or auth data.
 - Public tracking is served independently at `/track/:token`; its page does not read admin localStorage. Its API limits the destination to the last comma-delimited area and shows only the recipient first name. A missing/invalid token returns the same not-found response. Only status and created events are exposed; imported history without trusted provenance remains excluded. Rate limiting is in-memory and per server process.
@@ -71,7 +77,13 @@ The application is not production-ready. This review is a checklist only; no hos
 - Database: use a private network, encrypted connections with verified CA trust, automated backups, retention, and a tested restore procedure. `DB_SSL=true` currently enables certificate verification but does not configure a custom CA. Schedule `npm run db:migrate` as a controlled release step and inspect schema/data before any future migration.
 - Cookies and origins: production mode marks the session cookie Secure; SameSite is Strict and HttpOnly. Cookie mutations require same-origin Origin checks. There is no CORS policy for cross-origin clients by design. Keep frontend and API same-origin. The app does not set Express `trust proxy`; review the exact reverse-proxy topology before relying on `req.secure` or client IP behavior.
 - Authentication: passwords are bcrypt hashed and roles are checked per endpoint. JWT sessions expire after the configured duration; logout clears the browser cookie but does not revoke already issued bearer tokens. There is no refresh-token/session-revocation store or mandatory password rotation policy.
-- Operations: `/api/health` checks the database. Error logging currently uses console output; there is no structured log sink, alerting, audit-log export, or metrics integration. Rate limits are in-memory and reset per process, so they are not coordinated across multiple instances.
+- Operations: `/api/health` checks database connectivity, migration history, and required delivery-status enum values without applying changes. The Admin page checks this readiness before loading server data. Schema migrations remain an explicit release step; the app does not apply them automatically. Error logging currently uses console output; there is no structured log sink, alerting, audit-log export, or metrics integration. Rate limits are in-memory and reset per process, so they are not coordinated across multiple instances.
 - File evidence: proof files are stored as PostgreSQL `bytea`, up to 5 MB each. Production capacity, retention, backup size, malware scanning, and deletion policy need review before real operational use.
 - Release checks still required: automated security review, dependency audit, TLS and proxy tests, production database restore test, secret rotation procedure, load test, accessibility and browser acceptance across 1440×900, 1024×768, and 390×844, and documented operations ownership.
 - Cost: no provider or cost estimate is selected. Compare hosting, PostgreSQL, backups, network egress, proof storage, monitoring, and retention after the deployment target and expected volume are approved. Do not provision paid infrastructure until the user explicitly approves a provider and budget.
+
+## Delivery workflow change
+
+New status changes follow `Pending → In Transit → Out for Delivery → Delivered`. A failure can be recorded only while Out for Delivery. Failed is terminal until an explicit redelivery action moves the parcel back to In Transit; the failure fields and prior status events are retained. Repeated status updates do not create duplicate status events. Driver profiles created or edited through the API require a valid phone number.
+
+Migration `005_delivery_workflow.sql` is additive and has been applied to the current development database. Historical parcel sequences are left untouched because their provenance cannot be inferred safely.

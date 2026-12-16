@@ -72,11 +72,6 @@
                 <span>Driver Management</span>
             </button>
 
-            <button class="nav-link" type="button" data-page="tracking">
-                <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                <span>Customer Tracking</span>
-            </button>
-
             <button class="nav-link" type="button" data-page="reports">
                 <i class="bi bi-bar-chart" aria-hidden="true"></i>
                 <span>Delivery Reports</span>
@@ -119,14 +114,6 @@
 
             <div class="topbar-right">
 
-                <div class="today-date">
-                    <i class="bi bi-calendar3"></i>
-                    <span id="todayDate"></span>
-                </div>
-
-                <span class="demo-indicator"><span class="demo-indicator-dot" aria-hidden="true"></span>Demo data</span>
-
-                <div class="top-avatar">A</div>
                 <button class="sc-btn sc-btn--ghost" id="logoutButton" type="button" aria-label="Sign out of Admin Portal">
                     <i class="bi bi-box-arrow-right" aria-hidden="true"></i><span>Sign out</span>
                 </button>
@@ -145,16 +132,6 @@
                     <p>Monitor your delivery operations and current parcel status.</p>
                 </div>
 
-                <div class="dashboard-quick-actions" role="group" aria-label="Dashboard quick actions">
-                    <button class="secondary-btn" id="goToDispatcher" type="button">
-                        <i class="bi bi-person-plus" aria-hidden="true"></i>
-                        Assign Driver
-                    </button>
-                    <button class="primary-btn" id="goToParcels" type="button">
-                        <i class="bi bi-plus-lg" aria-hidden="true"></i>
-                        Create Parcel
-                    </button>
-                </div>
             </div>
 
             <div class="row g-3 stats-row dashboard-kpi-row" role="group" aria-label="Delivery metrics">
@@ -258,9 +235,6 @@
                         <h3>Recent Deliveries</h3>
                         <p>Latest parcel records, across all statuses</p>
                     </div>
-                    <button class="text-btn" id="viewAllParcels" type="button">
-                        View All Parcels <i class="bi bi-arrow-right" aria-hidden="true"></i>
-                    </button>
                 </div>
 
                 <div class="table-responsive dashboard-recent-table-wrap" role="region" aria-label="Recent deliveries" tabindex="0">
@@ -272,7 +246,6 @@
                                 <th scope="col">Destination</th>
                                 <th scope="col">Assigned Driver</th>
                                 <th scope="col">Delivery Status</th>
-                                <th scope="col"><span class="visually-hidden">Actions</span></th>
                             </tr>
                         </thead>
                         <tbody id="recentParcelTable"></tbody>
@@ -289,7 +262,7 @@
             <div class="page-heading">
                 <div>
                     <h2 id="parcelsHeading">Parcel Management</h2>
-                    <p>Register, find, and update parcel records.</p>
+                    <p>Register parcels, manage recipient details, and open customer tracking links.</p>
                 </div>
             </div>
 
@@ -308,27 +281,12 @@
 
                 <div class="parcel-tracking-link-panel" id="parcelTrackingLinkPanel" hidden role="status" aria-live="polite">
                     <div><strong>Customer tracking link</strong><a id="parcelTrackingLink" href="#" target="_blank" rel="noopener noreferrer"></a></div>
-                    <button class="sc-btn sc-btn--secondary" id="copyParcelTrackingLink" type="button"><i class="bi bi-clipboard" aria-hidden="true"></i>Copy link</button>
                 </div>
 
 
                 <form id="parcelForm" aria-labelledby="parcelFormHeading" novalidate>
 
                     <div class="row g-3">
-
-                        <div class="col-md-6">
-                            <label class="form-label" for="trackingId">Tracking ID <span class="required-indicator" aria-hidden="true"></span></label>
-                            <input type="text"
-                                   class="form-control"
-                                   id="trackingId"
-                                   placeholder="Example: SC1001"
-                                   maxlength="50"
-                                   autocomplete="off"
-                                   required
-                                   aria-describedby="trackingIdHelp">
-                            <small class="form-help" id="trackingIdHelp">Use a unique ID to find and track this parcel.</small>
-                        </div>
-
 
                         <div class="col-md-6">
                             <label class="form-label" for="customerName">Recipient Name <span class="required-indicator" aria-hidden="true"></span></label>
@@ -351,14 +309,19 @@
                                    required>
                         </div>
 
+                        <div class="col-md-6">
+                            <label class="form-label" for="customerEmail">Email <span class="text-muted fw-normal">(optional)</span></label>
+                            <input type="email" class="form-control" id="customerEmail" maxlength="254" autocomplete="email" placeholder="name@example.com">
+                        </div>
+
 
                         <div class="col-md-6">
-                            <label class="form-label" for="destination">Destination <span class="required-indicator" aria-hidden="true"></span></label>
+                            <label class="form-label" for="destination">Delivery Address <span class="required-indicator" aria-hidden="true"></span></label>
                             <input type="text"
                                    class="form-control"
                                    id="destination"
                                    placeholder="Enter destination"
-                                   maxlength="160"
+                                   maxlength="500"
                                    required>
                         </div>
 
@@ -377,18 +340,9 @@
                                 <option value="Karim">Karim</option>
                                 <option value="Hasan">Hasan</option>
                             </select>
+                            <small class="form-help" id="parcelDriverHelp">You can change assignments later in Dispatcher.</small>
                         </div>
 
-
-                        <div class="col-md-6">
-                            <label class="form-label" for="parcelStatus">Parcel Status</label>
-                            <select class="form-select" id="parcelStatus">
-                                <option value="Pending">Pending</option>
-                                <option value="Out for Delivery">Out for Delivery</option>
-                                <option value="Delivered">Delivered</option>
-                                <option value="Failed">Failed</option>
-                            </select>
-                        </div>
 
                     </div>
 
@@ -419,7 +373,7 @@
                 <div class="card-heading">
                     <div>
                         <h3 id="parcelListHeading">All Parcels</h3>
-                        <p>Search by tracking ID or recipient, then update each record.</p>
+                        <p>Search by tracking ID or recipient. Delivery progress is updated by the assigned driver.</p>
                     </div>
                 </div>
 
@@ -440,6 +394,7 @@
                         <select class="form-select" id="statusFilter">
                             <option value="All">All Statuses</option>
                             <option value="Pending">Pending</option>
+                            <option value="In Transit">In Transit</option>
                             <option value="Out for Delivery">Out for Delivery</option>
                             <option value="Delivered">Delivered</option>
                             <option value="Failed">Failed</option>
@@ -478,7 +433,7 @@
                 <div class="card-heading"><div><h3 id="manifestHeading">Import daily manifest</h3><p>Preview and validate a CSV before importing new parcels. Existing parcel records are not changed.</p></div></div>
                 <p class="manifest-template-link"><a href="/manifest-template.csv" download>Download CSV template</a></p>
                 <div class="row g-3 align-items-end">
-                    <div class="col-md-8"><label class="form-label" for="manifestFile">CSV manifest</label><input class="form-control" id="manifestFile" type="file" accept=".csv,text/csv" aria-describedby="manifestHelp"><small class="form-text" id="manifestHelp">Required: tracking_id, recipient, phone, destination. Optional: status, estimated_delivery_at (ISO 8601 with timezone).</small></div>
+                    <div class="col-md-8"><label class="form-label" for="manifestFile">CSV manifest</label><input class="form-control" id="manifestFile" type="file" accept=".csv,text/csv" aria-describedby="manifestHelp"><small class="form-text" id="manifestHelp">Required: recipient, phone, destination. Tracking ID is generated if omitted. Optional: email, estimated_delivery_at (ISO 8601 with timezone). Imported parcels start as Pending.</small></div>
                     <div class="col-md-4"><button class="sc-btn sc-btn-secondary" id="previewManifestButton" type="button"><i class="bi bi-search" aria-hidden="true"></i>Preview file</button></div>
                 </div>
                 <div id="manifestPreview" class="manifest-preview" hidden aria-live="polite"></div>
@@ -543,6 +498,7 @@
                 <select class="form-select" id="dispatcherStatusFilter">
                     <option value="">All statuses</option>
                     <option value="Pending">Pending</option>
+                    <option value="In Transit">In Transit</option>
                     <option value="Out for Delivery">Out for Delivery</option>
                     <option value="Delivered">Delivered</option>
                     <option value="Failed">Failed</option>
@@ -561,7 +517,7 @@
         <p id="dispatcherResults" class="dispatcher-results" role="status" aria-live="polite" aria-atomic="true"></p>
         <div class="table-responsive dispatcher-table-scroll" role="region" aria-label="Parcel assignment results" tabindex="0">
             <table class="table custom-table dispatcher-table">
-                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Assigned driver</th><th scope="col">Delivery status</th><th scope="col"><span class="visually-hidden">Assignment action</span></th></tr></thead>
+                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Assigned driver</th><th scope="col">Delivery status</th></tr></thead>
                 <tbody id="dispatcherTable"></tbody>
             </table>
         </div>
@@ -582,6 +538,12 @@
         </div>
     </section>
 </div>
+
+<dialog class="failure-details-dialog" id="dispatcherFailureDetails" aria-labelledby="failureDetailsTitle">
+    <div class="failure-details-dialog-heading"><div><h2 id="failureDetailsTitle">Failed delivery details</h2><p id="failureDetailsTracking"></p></div><button class="sc-btn sc-btn-ghost sc-btn-icon" id="closeFailureDetails" type="button" aria-label="Close failed delivery details"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+    <div id="failureDetailsContent" class="failure-details-dialog-content" aria-live="polite"></div>
+    <div class="failure-details-dialog-actions"><button class="sc-btn sc-btn-secondary" id="dismissFailureDetails" type="button">Close</button></div>
+</dialog>
 
 
         <!-- DRIVER DASHBOARD -->
@@ -630,10 +592,25 @@
                     <small class="driver-field-error" id="driverNameError" hidden></small>
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label" for="driverProfilePhone">Phone number <span class="text-muted fw-normal">(optional)</span></label>
-                    <input class="form-control" id="driverProfilePhone" name="phone" type="tel" maxlength="30" autocomplete="tel" aria-describedby="driverPhoneHelp driverPhoneError">
-                    <small class="form-text" id="driverPhoneHelp">Enter a reachable contact number if available.</small>
+                    <label class="form-label" for="driverProfilePhone">Phone number <span class="required-indicator" aria-hidden="true"></span></label>
+                    <input class="form-control" id="driverProfilePhone" name="phone" type="tel" maxlength="30" autocomplete="tel" required aria-describedby="driverPhoneHelp driverPhoneError">
+                    <small class="form-text" id="driverPhoneHelp">A reachable phone number is required for each driver profile.</small>
                     <small class="driver-field-error" id="driverPhoneError" hidden></small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="driverProfileEmail">Email <span class="text-muted fw-normal">(optional)</span></label>
+                    <input class="form-control" id="driverProfileEmail" name="email" type="email" maxlength="254" autocomplete="email" aria-describedby="driverEmailError">
+                    <small class="driver-field-error" id="driverEmailError" hidden></small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="driverProfileAddress">Address <span class="required-indicator" aria-hidden="true"></span></label>
+                    <input class="form-control" id="driverProfileAddress" name="address" type="text" maxlength="500" autocomplete="street-address" required aria-describedby="driverAddressError">
+                    <small class="driver-field-error" id="driverAddressError" hidden></small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label" for="driverPortrait">Portrait <span class="text-muted fw-normal">(optional)</span></label>
+                    <input class="form-control" id="driverPortrait" name="portrait" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="driverPortraitHelp">
+                    <small class="form-text" id="driverPortraitHelp">JPEG, PNG, or WebP; maximum 2 MB.</small>
                 </div>
             </div>
             <p id="driverFormError" class="driver-form-error" role="alert" hidden></p>
@@ -641,6 +618,18 @@
                 <button class="sc-btn sc-btn-primary" id="saveDriverButton" type="submit">Save driver</button>
                 <button class="sc-btn sc-btn-secondary" id="cancelDriverForm" type="button">Cancel</button>
             </div>
+        </form>
+    </section>
+
+    <section class="content-card driver-editor-card" id="driverAccountEditor" aria-labelledby="driverAccountHeading" hidden>
+        <div class="card-heading"><div><h3 id="driverAccountHeading">Set up driver sign in</h3><p id="driverAccountDescription">Create a sign-in account linked to this existing driver profile.</p></div></div>
+        <form id="driverAccountForm" novalidate>
+            <div class="row g-3">
+                <div class="col-md-6"><label class="form-label" for="driverAccountEmail">Driver email</label><input class="form-control" id="driverAccountEmail" name="email" type="email" autocomplete="email" maxlength="254" required></div>
+                <div class="col-md-6"><label class="form-label" for="driverAccountPassword">Initial password</label><input class="form-control" id="driverAccountPassword" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="200" required><small class="form-text">At least 12 characters. Share it with the driver securely.</small></div>
+            </div>
+            <p id="driverAccountError" class="driver-form-error" role="alert" hidden></p>
+            <div class="driver-form-actions"><button class="sc-btn sc-btn-primary" id="saveDriverAccount" type="submit">Create sign-in</button><button class="sc-btn sc-btn-secondary" id="cancelDriverAccount" type="button">Cancel</button></div>
         </form>
     </section>
 
@@ -675,6 +664,7 @@
             <div><h3 id="driverDetailsHeading">Driver details</h3><p id="driverDetailsCaption"></p></div>
             <span class="driver-rating-note" id="driverRatingSummary" role="status" aria-live="polite" aria-atomic="true"><i class="bi bi-star" aria-hidden="true"></i><span>No ratings yet</span></span>
         </div>
+        <div class="driver-profile-summary" id="driverProfileSummary"></div>
         <div class="driver-details-controls">
             <div>
                 <label class="form-label" for="driverFilter">Selected driver</label>
@@ -693,11 +683,11 @@
             </div>
             <div id="driverReviewsContent" aria-live="polite" aria-atomic="false"></div>
         </section>
-        <div class="card-heading driver-tasks-heading"><div><h4>Delivery tasks</h4><p>Update status after a delivery attempt.</p></div></div>
-        <div class="table-responsive driver-task-scroll" role="region" aria-label="Selected driver's delivery tasks" tabindex="0">
+        <div class="card-heading driver-tasks-heading"><div><h4>Assigned parcels</h4><p>Current assignments and delivery progress. Drivers update delivery status in the Driver Portal.</p></div></div>
+        <div class="table-responsive driver-task-scroll" role="region" aria-label="Selected driver's assigned parcels" tabindex="0">
             <table class="table custom-table driver-task-table">
-                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Current status</th><th scope="col">Update status</th></tr></thead>
-                <tbody id="driverTable"></tbody>
+                <thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Current status</th></tr></thead>
+                <tbody id="driverAssignedParcels"></tbody>
             </table>
         </div>
     </section>
@@ -724,65 +714,6 @@
         </div>
     </section>
 </div>
-
-
-        <!-- CUSTOMER TRACKING PAGE -->
-<section class="page-section" id="trackingPage" aria-labelledby="trackingHeading">
-
-    <div class="page-heading">
-        <div>
-            <h2 id="trackingHeading">Track Your Parcel</h2>
-            <p>Enter your tracking ID to check the latest parcel status.</p>
-        </div>
-    </div>
-
-    <div class="content-card tracking-search-card">
-
-        <div class="tracking-search-content">
-
-            <div class="tracking-icon">
-                <i class="bi bi-box-seam"></i>
-            </div>
-
-            <h4>Where is your parcel?</h4>
-
-            <p>Enter your unique Tracking ID below.</p>
-
-            <form id="trackingForm" novalidate>
-
-                <div class="input-group">
-
-                <label class="visually-hidden" for="trackingSearch">Tracking ID</label>
-                <input
-                        type="text"
-                        class="form-control"
-                        id="trackingSearch"
-                        placeholder="Example: SC1001"
-                        aria-describedby="trackingHelp trackingSearchError"
-                        required
-                    >
-
-                    <button class="primary-btn" type="submit">
-                        <i class="bi bi-search"></i>
-                        Track
-                    </button>
-
-                </div>
-                <p class="tracking-search-error" id="trackingSearchError" role="alert" hidden></p>
-
-            </form>
-
-            <small class="text-secondary" id="trackingHelp">
-                Use a Tracking ID registered in this demo website.
-            </small>
-
-        </div>
-
-    </div>
-
-    <div id="trackingResult" class="mt-4" aria-live="polite" aria-atomic="true"></div>
-
-</section>
 
 
         <!-- DELIVERY REPORTS -->
@@ -823,6 +754,7 @@
                 <select class="form-select" id="reportStatusFilter">
                     <option value="">All statuses</option>
                     <option value="Pending">Pending</option>
+                    <option value="In Transit">In Transit</option>
                     <option value="Out for Delivery">Out for Delivery</option>
                     <option value="Delivered">Delivered</option>
                     <option value="Failed">Failed</option>
@@ -898,22 +830,6 @@
 
 </div>
 
-
-<div class="driver-confirm" id="failureAttemptDialog" hidden>
-    <div class="driver-confirm-backdrop" data-dismiss-failure-dialog aria-hidden="true"></div>
-    <section class="driver-confirm-dialog failure-dialog-card" role="dialog" aria-modal="true" aria-labelledby="failureDialogTitle" tabindex="-1">
-        <div class="driver-confirm-header"><h2 id="failureDialogTitle">Record failed delivery attempt</h2><button class="sc-btn sc-btn-ghost sc-btn-icon" id="closeFailureDialog" type="button" aria-label="Close dialog"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
-        <form id="failureAttemptForm">
-            <input id="failureTrackingId" type="hidden">
-            <div class="mb-3"><label class="form-label" for="failureReason">Failure reason <span class="required-indicator" aria-hidden="true"></span></label><select class="form-select" id="failureReason" required><option value="">Choose a reason</option><option>Customer unavailable</option><option>Incorrect address</option><option>Customer refused parcel</option><option>Unable to contact customer</option><option>Other</option></select></div>
-            <div class="mb-3"><label class="form-label" for="failureCustomerNote">Customer-safe note <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="failureCustomerNote" maxlength="1000" rows="2"></textarea></div>
-            <div class="mb-3"><label class="form-label" for="failureInternalNote">Internal note <span class="text-muted fw-normal">(optional)</span></label><textarea class="form-control" id="failureInternalNote" maxlength="2000" rows="2"></textarea></div>
-            <div class="mb-3"><label class="form-label" for="failureProof">Supporting proof <span class="text-muted fw-normal">(optional, max 5 MB)</span></label><input class="form-control" id="failureProof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
-            <p id="failureAttemptError" class="form-error-message" role="alert" hidden></p>
-            <div class="driver-confirm-actions"><button class="sc-btn sc-btn-secondary" id="cancelFailureDialog" type="button">Cancel</button><button class="sc-btn sc-btn-primary" id="submitFailureAttempt" type="submit">Save failed attempt</button></div>
-        </form>
-    </section>
-</div>
 
 <div class="toast-region" id="toastRegion" aria-label="Notifications"></div>
 

@@ -1,2 +1,5 @@
 tracking_id,recipient,phone,destination,status,estimated_delivery_at
-SC-EXAMPLE-001,Example Recipient,010-0000-0000,Seoul,Pending,
+SC-QA-20261214-001,Alex Kim,010-2000-1001,"Haeundae, Busan",Pending,2026-12-15T01:00:00Z
+SC-QA-20261214-002,Jamie Lee,010-2000-1002,"Seomyeon, Busan",Pending,2026-12-15T02:00:00Z
+SC-QA-20261214-003,Taylor Park,010-2000-1003,"Dongnae, Busan",Pending,2026-12-15T04:00:00Z
+,,,,,

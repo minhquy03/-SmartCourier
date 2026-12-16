@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F5F7FA">
+  <title>My deliveries | SmartCourier</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/driver.css">
+</head>
+<body class="driver-portal-page">
+  <header class="driver-portal-header">
+    <a class="customer-brand" href="/driver" aria-label="SmartCourier Driver Portal home"><span class="customer-brand-mark" aria-hidden="true"><i class="bi bi-box-seam-fill"></i></span><span><strong>SmartCourier</strong><small>DRIVER PORTAL</small></span></a>
+    <div class="driver-session"><span id="driverIdentity">Loading account…</span><button class="sc-btn sc-btn-secondary" id="driverSignOut" type="button"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Sign out</button></div>
+  </header>
+  <main class="driver-portal-main" id="driverMain">
+    <section class="driver-welcome" aria-labelledby="driverPageTitle"><div><p class="driver-eyebrow">MY ROUTE</p><h1 id="driverPageTitle">Today's delivery stops</h1><p>Only parcels assigned to your driver account are shown. ETAs appear when recorded by operations.</p></div><button class="sc-btn sc-btn-secondary" id="driverRefresh" type="button"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button></section>
+    <p id="driverPageError" class="driver-page-error" role="alert" hidden></p>
+    <section class="driver-stop-list" aria-label="Assigned delivery stops"><div class="driver-section-heading"><div><h2>Assigned parcels</h2><p id="driverStopCount" role="status" aria-live="polite">Loading assigned parcels…</p></div></div><div id="driverStops" class="driver-stops" aria-live="polite"></div></section>
+    <section class="driver-history-section" aria-labelledby="driverHistoryHeading"><div class="driver-section-heading"><div><h2 id="driverHistoryHeading">My delivery history</h2><p>Delivery status events submitted from this driver account.</p></div></div><div class="table-responsive driver-history-scroll" role="region" aria-label="My delivery history" tabindex="0"><table class="table custom-table"><thead><tr><th scope="col">Tracking ID</th><th scope="col">Recipient</th><th scope="col">Destination</th><th scope="col">Outcome</th><th scope="col">Date</th></tr></thead><tbody id="driverHistory"></tbody></table></div></section>
+  </main>
+  <dialog id="driverFailureDialog" class="driver-failure-dialog" aria-labelledby="driverFailureTitle">
+    <form id="driverFailureForm"><div class="driver-dialog-heading"><div><h2 id="driverFailureTitle">Record failed delivery</h2><p id="driverFailureParcel"></p></div><button class="sc-btn sc-btn-ghost sc-btn-icon" id="driverFailureClose" type="button" aria-label="Close dialog"><i class="bi bi-x-lg" aria-hidden="true"></i></button></div>
+      <label class="form-label" for="driverFailureReason">Failure reason <span aria-hidden="true">*</span></label><select class="form-select" id="driverFailureReason" required><option value="">Choose a reason</option><option>Customer unavailable</option><option>Incorrect address</option><option>Customer refused parcel</option><option>Unable to contact customer</option><option>Other</option></select>
+      <label class="form-label" for="driverCustomerNote">Customer-safe note <span class="text-muted">(optional)</span></label><textarea class="form-control" id="driverCustomerNote" maxlength="1000" rows="3" placeholder="A short update the customer may see"></textarea>
+      <label class="form-label" for="driverProof">Supporting proof <span class="text-muted">(optional, up to 5 MB)</span></label><input class="form-control" id="driverProof" type="file" accept="image/jpeg,image/png,image/webp,application/pdf">
+      <p id="driverFailureError" class="driver-page-error" role="alert" hidden></p><div class="driver-dialog-actions"><button class="sc-btn sc-btn-secondary" id="driverFailureCancel" type="button">Cancel</button><button class="sc-btn sc-btn--primary" id="driverFailureSubmit" type="submit">Save failed attempt</button></div>
+    </form>
+  </dialog>
+  <div id="toastRegion" class="toast-region" aria-label="Notifications"></div>
+  <script src="/ui.js" defer></script><script src="/driver.js" defer></script>
+</body>
+</html>

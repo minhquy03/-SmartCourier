@@ -15,13 +15,16 @@ test("Admin SPA selects backend data mode on protected Admin routes without read
   assert.match(source, /apiRequest\("\/api\/ratings"\)/);
 });
 
-test("Admin parcel UI uses server CRUD, status, assignment and returned tracking paths", () => {
+test("Admin parcel UI uses generated IDs, parcel CRUD, driver assignment and returned tracking paths", () => {
   assert.match(source, /apiRequest\("\/api\/parcels", \{[\s\S]*?method: "POST"/);
-  assert.match(source, /method: "PATCH", body: JSON\.stringify\(\{ status: newStatus \}\)/);
+  assert.match(source, /recipientEmail: email/);
+  assert.doesNotMatch(source, /method: "PATCH", body: JSON\.stringify\(\{ status: newStatus \}\)/);
+  assert.doesNotMatch(source, /class="status-update"/);
   assert.match(source, /\/assignment`[\s\S]*?method: "PATCH"/);
   assert.match(source, /method: "DELETE"/);
   assert.match(source, /showParcelTrackingLink\(created\.publicTrackingPath\)/);
-  assert.match(source, /navigator\.clipboard\.writeText/);
+  assert.match(source, /target="_blank" rel="noopener noreferrer" aria-label="Open customer tracking page/);
+  assert.doesNotMatch(source, /navigator\.clipboard\.writeText/);
 });
 
 test("API exposes authorized ratings, event history, optional driver phone, and transactional retirement", () => {

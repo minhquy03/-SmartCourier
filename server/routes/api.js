@@ -1,14 +1,16 @@
 ﻿const express = require("express");
 const bcrypt = require("bcryptjs");
+const crypto = require("node:crypto");
 const rateLimit = require("express-rate-limit");
 const pool = require("../db/pool");
 const { issueToken, requireAuth, allowRoles, SESSION_COOKIE_NAME, getSessionCookieOptions } = require("../middleware/auth");
 const { HttpError, asyncRoute } = require("../middleware/errors");
 const { createPublicTrackingToken, isValidPublicTrackingToken } = require("../lib/public-tracking-token");
+const { PARCEL_STATUSES, canTransition, canDriverTransition } = require("../lib/delivery-workflow");
 
 const router = express.Router();
 const operationalRoles = ["admin", "dispatcher"];
-const statuses = ["Pending", "Out for Delivery", "Delivered", "Failed"];
+const statuses = PARCEL_STATUSES;
 const failureReasons = ["Customer unavailable", "Incorrect address", "Customer refused parcel", "Unable to contact customer", "Other"];
 
 function isTrustedHistoryEvent(event) {
@@ -42,6 +44,11 @@ function parcelInput(body, partial = false) {
     fields.status = body.status;
   } else if (!partial) fields.status = "Pending";
   if (Object.hasOwn(body, "customerUserId")) fields.customer_user_id = body.customerUserId || null;
+  if (Object.hasOwn(body, "recipientEmail")) {
+    const email = text(body.recipientEmail, "recipientEmail", { required: false, max: 254 });
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Enter a valid recipient email address.");
+    fields.recipient_email = email || null;
+  } else if (!partial) fields.recipient_email = null;
   if (Object.hasOwn(body, "estimatedDeliveryAt")) {
     const value = body.estimatedDeliveryAt;
     if (value == null || value === "") fields.estimated_delivery_at = null;
@@ -52,8 +59,13 @@ function parcelInput(body, partial = false) {
   return fields;
 }
 
+function createTrackingId(date = new Date()) {
+  const datePart = date.toISOString().slice(0, 10).replaceAll("-", "");
+  return `SC-${datePart}-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+}
+
 function parcelRow(row, includePublicTrackingLink = false) {
-  const parcel = { id: row.tracking_id, trackingId: row.tracking_id, customer: row.recipient, recipient: row.recipient, phone: row.phone, destination: row.destination, status: row.status, driver: row.driver_name || "Not Assigned", driverId: row.driver_id, updatedAt: row.updated_at, createdAt: row.created_at, estimatedDeliveryAt: row.estimated_delivery_at || null, deliveredAt: row.delivered_at || null, history: row.history || [], failureReason: row.failure_reason || null, failureCustomerNote: row.failure_customer_note || "", failedAttemptAt: row.failed_attempt_at || null };
+  const parcel = { id: row.tracking_id, trackingId: row.tracking_id, customer: row.recipient, recipient: row.recipient, phone: row.phone, recipientEmail: row.recipient_email || "", destination: row.destination, status: row.status, driver: row.driver_name || "Not Assigned", driverId: row.driver_id, updatedAt: row.updated_at, createdAt: row.created_at, estimatedDeliveryAt: row.estimated_delivery_at || null, deliveredAt: row.delivered_at || null, history: row.history || [], failureReason: row.failure_reason || null, failureCustomerNote: row.failure_customer_note || "", failedAttemptAt: row.failed_attempt_at || null };
   if (includePublicTrackingLink && row.public_tracking_token) parcel.publicTrackingPath = `/track/${row.public_tracking_token}`;
   return parcel;
 }
@@ -78,6 +90,14 @@ function publicTrackingProjection(parcel, events) {
       failureReason: parcel.failure_reason || null,
       failureCustomerNote: String(parcel.failure_customer_note || "").slice(0, 1000),
       failedAttemptAt: parcel.failed_attempt_at || null
+    } : {}),
+    ...(parcel.failure_reason || parcel.failed_attempt_at ? {
+      lastFailure: {
+        reason: parcel.failure_reason || null,
+        customerNote: String(parcel.failure_customer_note || "").slice(0, 1000),
+        attemptedAt: parcel.failed_attempt_at || null,
+        isCurrent: parcel.status === "Failed"
+      }
     } : {})
   };
 }
@@ -146,7 +166,7 @@ async function addEvent(client, { parcelId, type, status = null, driverName = nu
 
 function simulatedNotificationType(status, created = false) {
   if (created) return "created";
-  if (status === "Out for Delivery") return "in_transit";
+  if (status === "In Transit" || status === "Out for Delivery") return "in_transit";
   if (status === "Failed") return "failed";
   if (status === "Delivered") return "delivered";
   return null;
@@ -188,16 +208,19 @@ function parseCsv(textValue) {
   if (row.some(value => value.trim())) rows.push(row);
   if (!rows.length) throw new HttpError(400, "CSV file is empty.");
   const headers = rows.shift().map(value => value.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/[\s-]+/g, "_"));
-  const aliases = { trackingid: "tracking_id", recipient_name: "recipient", customer: "recipient", phone_number: "phone", status: "status" };
+  const aliases = { trackingid: "tracking_id", recipient_name: "recipient", customer: "recipient", phone_number: "phone", email: "recipient_email", customer_email: "recipient_email" };
   const normalized = headers.map(header => aliases[header] || header);
   if (new Set(normalized).size !== normalized.length) throw new HttpError(400, "CSV contains duplicate column headers.");
-  const required = ["tracking_id", "recipient", "phone", "destination"];
+  const required = ["recipient", "phone", "destination"];
+  const supportedHeaders = new Set([...required, "tracking_id", "recipient_email", "status", "estimated_delivery_at"]);
+  const unsupported = normalized.filter(header => !supportedHeaders.has(header));
+  if (unsupported.length) throw new HttpError(400, `CSV contains unsupported column headers: ${unsupported.join(", ")}.`);
   const missing = required.filter(header => !normalized.includes(header));
   if (missing.length) throw new HttpError(400, `CSV is missing required headers: ${missing.join(", ")}.`);
   const index = Object.fromEntries(normalized.map((header, i) => [header, i]));
   const seen = new Set();
   return rows.map((cells, offset) => {
-    const record = Object.fromEntries([...required, "status", "estimated_delivery_at"].map(key => [key, String(cells[index[key]] || "").trim()]));
+    const record = Object.fromEntries([...required, "tracking_id", "recipient_email", "status", "estimated_delivery_at"].map(key => [key, String(cells[index[key]] || "").trim()]));
     const issues = [];
     if (cells.length > normalized.length) issues.push("row contains more fields than the header row");
     for (const key of required) if (!record[key]) issues.push(`${key} is required`);
@@ -205,7 +228,9 @@ function parseCsv(textValue) {
     if (record.recipient.length > 160) issues.push("recipient exceeds 160 characters");
     if (record.phone.length > 40) issues.push("phone exceeds 40 characters");
     if (record.destination.length > 500) issues.push("destination exceeds 500 characters");
+    if (record.recipient_email.length > 254 || (record.recipient_email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(record.recipient_email))) issues.push("recipient_email must be a valid email address");
     if (record.status && !statuses.includes(record.status)) issues.push("status is not supported");
+    else if (record.status && record.status !== "Pending") issues.push("new manifest parcels must start as Pending");
     if (record.estimated_delivery_at && (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/.test(record.estimated_delivery_at) || Number.isNaN(Date.parse(record.estimated_delivery_at)))) issues.push("estimated_delivery_at must be ISO 8601 with timezone");
     const key = record.tracking_id.toLocaleLowerCase();
     if (key && seen.has(key)) issues.push("duplicate Tracking ID in CSV");
@@ -239,8 +264,33 @@ function decodeProof(input) {
   return { contentType, content, filename };
 }
 
-async function previewManifest(csv, client = pool) {
+function decodeDriverPortrait(input) {
+  if (input == null) return null;
+  if (!input || typeof input !== "object") throw new HttpError(400, "Choose a valid driver portrait image.");
+  const contentType = input.contentType;
+  if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) throw new HttpError(400, "Driver portraits must be JPEG, PNG, or WebP images.");
+  if (typeof input.base64 !== "string" || !input.base64.length || input.base64.length > 2_800_000 || input.base64.length % 4 !== 0) throw new HttpError(400, "Driver portrait must be 2 MB or smaller.");
+  const content = Buffer.from(input.base64, "base64");
+  if (!content.length || content.length > 2 * 1024 * 1024 || content.toString("base64") !== input.base64) throw new HttpError(400, "Driver portrait must be valid and 2 MB or smaller.");
+  const matchesType = contentType === "image/jpeg" ? content[0] === 0xff && content[1] === 0xd8 && content[2] === 0xff
+    : contentType === "image/png" ? content.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : content.toString("ascii", 0, 4) === "RIFF" && content.toString("ascii", 8, 12) === "WEBP";
+  if (!matchesType) throw new HttpError(400, "The uploaded portrait does not match its selected file type.");
+  return { contentType, content };
+}
+
+async function previewManifest(csv, client = pool, generatedTrackingIds = {}) {
   const rows = parseCsv(csv);
+  const seen = new Set();
+  for (const row of rows) {
+    const supplied = row.record.tracking_id;
+    const generated = generatedTrackingIds?.[String(row.line)];
+    if (!supplied && typeof generated === "string" && generated.trim()) row.record.tracking_id = generated.trim();
+    if (!row.record.tracking_id) row.record.tracking_id = createTrackingId();
+    const normalized = row.record.tracking_id.toLocaleLowerCase();
+    if (seen.has(normalized)) row.issues.push("Duplicate Tracking ID in this manifest");
+    seen.add(normalized);
+  }
   const ids = rows.map(row => row.record.tracking_id).filter(Boolean);
   const existing = ids.length ? await client.query("SELECT lower(tracking_id) tracking_id FROM parcels WHERE lower(tracking_id)=ANY($1::text[])", [ids.map(id => id.toLocaleLowerCase())]) : { rows: [] };
   const existingIds = new Set(existing.rows.map(row => row.tracking_id));
@@ -322,7 +372,7 @@ router.get("/parcels", requireAuth, asyncRoute(async (req, res) => {
 }));
 
 router.post("/parcels", requireAuth, allowRoles(...operationalRoles), asyncRoute(async (req, res) => {
-  const input = parcelInput(req.body);
+  const input = parcelInput({ ...req.body, trackingId: createTrackingId() });
   if (input.status !== "Pending") throw new HttpError(400, "New parcels must start as Pending. Record later status changes through the parcel workflow.");
   const driverId = req.body.driverId == null || req.body.driverId === "" ? null : text(req.body.driverId, "driverId", { max: 100 });
   const client = await pool.connect();
@@ -330,7 +380,7 @@ router.post("/parcels", requireAuth, allowRoles(...operationalRoles), asyncRoute
     await client.query("BEGIN");
     const driver = driverId ? await client.query("SELECT id,name FROM drivers WHERE id=$1", [driverId]) : { rows: [] };
     if (driverId && !driver.rowCount) throw new HttpError(400, "Select an existing driver.");
-    const created = await client.query("INSERT INTO parcels(tracking_id,recipient,phone,destination,status,driver_id,customer_user_id,public_tracking_token,estimated_delivery_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *", [input.tracking_id, input.recipient, input.phone, input.destination, input.status, driverId, input.customer_user_id || null, createPublicTrackingToken(), input.estimated_delivery_at || null]);
+    const created = await client.query("INSERT INTO parcels(tracking_id,recipient,phone,recipient_email,destination,status,driver_id,customer_user_id,public_tracking_token,estimated_delivery_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *", [input.tracking_id, input.recipient, input.phone, input.recipient_email || null, input.destination, input.status, driverId, input.customer_user_id || null, createPublicTrackingToken(), input.estimated_delivery_at || null]);
     const createdEventId = await addEvent(client, { parcelId: input.tracking_id, type: "created", description: "Parcel registered", userId: req.user.id });
     await addSimulatedNotification(client, { parcelId: input.tracking_id, eventId: createdEventId, eventType: "created", recipient: input.phone });
     if (driverId) await addEvent(client, { parcelId: input.tracking_id, type: "assignment", driverName: driver.rows[0].name, description: `Assigned to ${driver.rows[0].name}`, userId: req.user.id });
@@ -341,6 +391,7 @@ router.post("/parcels", requireAuth, allowRoles(...operationalRoles), asyncRoute
 
 router.patch("/parcels/:trackingId", requireAuth, allowRoles(...operationalRoles), asyncRoute(async (req, res) => {
   if (Object.hasOwn(req.body, "trackingId") || Object.hasOwn(req.body, "id")) throw new HttpError(400, "Tracking IDs cannot be changed after a parcel is created.");
+  if (Object.hasOwn(req.body, "status")) throw new HttpError(403, "Delivery status is updated by the assigned driver in the Driver Portal.");
   const input = parcelInput(req.body, true);
   delete input.tracking_id;
   const changesAssignment = Object.hasOwn(req.body, "driverId");
@@ -356,19 +407,10 @@ router.patch("/parcels/:trackingId", requireAuth, allowRoles(...operationalRoles
       if (!customer.rowCount) throw new HttpError(400, "Link the parcel to an existing Customer account.");
     }
     if (nextDriverId && !(await client.query("SELECT id FROM drivers WHERE id=$1", [nextDriverId])).rowCount) throw new HttpError(400, "Select an existing driver.");
-    const before = await client.query("SELECT status,driver_id FROM parcels WHERE tracking_id=$1 FOR UPDATE", [req.params.trackingId]);
+    const before = await client.query("SELECT driver_id FROM parcels WHERE tracking_id=$1 FOR UPDATE", [req.params.trackingId]);
     if (!before.rowCount) throw new HttpError(404, "Parcel not found.");
-    const deliveredAt = input.status === "Delivered" && before.rows[0].status !== "Delivered" ? new Date() : null;
     const assignments = allowed.map((column, index) => `${column}=$${index + 2}`).join(", ");
-    if (input.status === "Failed" && input.status !== before.rows[0].status) throw new HttpError(400, "Record a failed attempt with its reason using the failure workflow.");
-    const result = await client.query(`UPDATE parcels SET ${assignments}, updated_at=now() WHERE tracking_id=$1 RETURNING *`, [req.params.trackingId, ...allowed.map((key) => input[key])]);
-    if (deliveredAt) {
-      await client.query("UPDATE parcels SET delivered_at=COALESCE(delivered_at,$2) WHERE tracking_id=$1", [req.params.trackingId, deliveredAt]);
-    }
-    if (input.status && input.status !== before.rows[0].status) {
-      const eventId = await addEvent(client, { parcelId: req.params.trackingId, type: "status", status: input.status, description: input.status, userId: req.user.id, ...(deliveredAt ? { occurredAt: deliveredAt } : {}) });
-      await addSimulatedNotification(client, { parcelId: req.params.trackingId, eventId, eventType: simulatedNotificationType(input.status), recipient: result.rows[0].phone });
-    }
+    await client.query(`UPDATE parcels SET ${assignments}, updated_at=now() WHERE tracking_id=$1`, [req.params.trackingId, ...allowed.map((key) => input[key])]);
     if (changesAssignment && nextDriverId !== before.rows[0].driver_id) {
       const names = await client.query("SELECT id,name FROM drivers WHERE id=ANY($1::text[])", [[before.rows[0].driver_id, nextDriverId].filter(Boolean)]);
       const oldName = names.rows.find((driver) => driver.id === before.rows[0].driver_id)?.name || "previous driver";
@@ -388,21 +430,24 @@ router.delete("/parcels/:trackingId", requireAuth, allowRoles("admin"), asyncRou
   res.status(204).end();
 }));
 
-router.post("/parcels/:trackingId/failure", requireAuth, allowRoles(...operationalRoles), asyncRoute(async (req, res) => {
+router.post("/parcels/:trackingId/failure", requireAuth, allowRoles(...operationalRoles, "driver"), asyncRoute(async (req, res) => {
   const reason = req.body.reason;
   if (!failureReasons.includes(reason)) throw new HttpError(400, "Choose a supported delivery failure reason.");
   const customerNote = text(req.body.customerNote || "", "customerNote", { required: false, max: 1000 });
+  if (req.user.role === "driver" && String(req.body.internalNote || "").trim()) throw new HttpError(403, "Drivers cannot add private internal notes.");
   const internalNote = text(req.body.internalNote || "", "internalNote", { required: false, max: 2000 });
   const proof = decodeProof(req.body.proof);
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const current = await client.query("SELECT tracking_id,phone,status FROM parcels WHERE tracking_id=$1 FOR UPDATE", [req.params.trackingId]);
+    const current = await client.query("SELECT tracking_id,phone,status,driver_id FROM parcels WHERE tracking_id=$1 FOR UPDATE", [req.params.trackingId]);
     if (!current.rowCount) throw new HttpError(404, "Parcel not found.");
-    if (current.rows[0].status === "Delivered") throw new HttpError(409, "A delivered parcel cannot receive a failed-attempt update.");
+    if (req.user.role === "driver" && current.rows[0].driver_id !== req.user.driver_id) throw new HttpError(404, "This parcel is not assigned to your driver account.");
+    if (current.rows[0].status !== "Out for Delivery") throw new HttpError(409, "A failed delivery attempt can only be recorded after the parcel is Out for Delivery.");
     const attempt = await client.query(`UPDATE parcels SET status='Failed',failure_reason=$2,
-      failure_customer_note=$3,failure_internal_note=$4,failed_attempt_at=now(),updated_at=now()
-      WHERE tracking_id=$1 RETURNING failed_attempt_at`, [req.params.trackingId, reason, customerNote, internalNote]);
+      failure_customer_note=$3,failure_internal_note=CASE WHEN $5 THEN $4 ELSE failure_internal_note END,
+      failed_attempt_at=now(),updated_at=now()
+      WHERE tracking_id=$1 RETURNING failed_attempt_at`, [req.params.trackingId, reason, customerNote, internalNote, req.user.role !== "driver"]);
     const eventId = await addEvent(client, { parcelId: req.params.trackingId, type: "status", status: "Failed", description: "Failed", userId: req.user.id });
     await addSimulatedNotification(client, { parcelId: req.params.trackingId, eventId, eventType: "failed", recipient: current.rows[0].phone });
     let proofId = null;
@@ -412,6 +457,23 @@ router.post("/parcels/:trackingId/failure", requireAuth, allowRoles(...operation
     }
     await client.query("COMMIT");
     res.status(201).json({ data: { trackingId: req.params.trackingId, status: "Failed", reason, customerNote, failedAttemptAt: attempt.rows[0].failed_attempt_at, proofId } });
+  } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
+}));
+
+router.post("/parcels/:trackingId/redelivery", requireAuth, allowRoles(...operationalRoles, "driver"), asyncRoute(async (req, res) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const current = await client.query("SELECT tracking_id,phone,status,driver_id FROM parcels WHERE tracking_id=$1 FOR UPDATE", [req.params.trackingId]);
+    if (!current.rowCount) throw new HttpError(404, "Parcel not found.");
+    if (req.user.role === "driver" && current.rows[0].driver_id !== req.user.driver_id) throw new HttpError(404, "This parcel is not assigned to your driver account.");
+    if (current.rows[0].status !== "Failed") throw new HttpError(409, "Only a parcel with a recorded failed delivery can start redelivery.");
+    await client.query("UPDATE parcels SET status='In Transit',updated_at=now() WHERE tracking_id=$1", [req.params.trackingId]);
+    const eventId = await addEvent(client, { parcelId: req.params.trackingId, type: "status", status: "In Transit", description: "Redelivery started after failed attempt", userId: req.user.id });
+    await addSimulatedNotification(client, { parcelId: req.params.trackingId, eventId, eventType: "in_transit", recipient: current.rows[0].phone });
+    const joined = await client.query("SELECT p.*,d.name AS driver_name FROM parcels p LEFT JOIN drivers d ON d.id=p.driver_id WHERE p.tracking_id=$1", [req.params.trackingId]);
+    await client.query("COMMIT");
+    res.json({ data: parcelRow(joined.rows[0], operationalRoles.includes(req.user.role)) });
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
 }));
 
@@ -427,8 +489,10 @@ router.get("/parcels/:trackingId/proofs/:proofId", requireAuth, allowRoles(...op
   const result = await pool.query("SELECT filename,content_type,content FROM parcel_proofs WHERE id=$1 AND parcel_id=$2", [req.params.proofId, req.params.trackingId]);
   if (!result.rowCount) throw new HttpError(404, "Proof file not found.");
   const proof = result.rows[0];
-  res.set("Cache-Control", "no-store").set("X-Content-Type-Options", "nosniff").type(proof.content_type)
-    .attachment(proof.filename).send(proof.content);
+  const response = res.set("Cache-Control", "no-store").set("X-Content-Type-Options", "nosniff").type(proof.content_type);
+  if (req.query.inline === "1") response.set("Content-Disposition", `inline; filename="${proof.filename.replace(/[\r\n"\\]/g, "_")}"`);
+  else response.attachment(proof.filename);
+  response.send(proof.content);
 }));
 
 router.post("/manifests/preview", requireAuth, allowRoles("admin"), asyncRoute(async (req, res) => {
@@ -441,13 +505,13 @@ router.post("/manifests/import", requireAuth, allowRoles("admin"), asyncRoute(as
   try {
     await client.query("BEGIN");
     await client.query("LOCK TABLE parcels IN EXCLUSIVE MODE");
-    const preview = await previewManifest(req.body.csv, client);
+    const preview = await previewManifest(req.body.csv, client, req.body.generatedTrackingIds || {});
     let imported = 0, skipped = 0;
     const rejected = preview.rows.filter(row => row.issues.length).map(row => ({ line: row.line, issues: row.issues }));
     for (const row of preview.rows.filter(item => !item.issues.length)) {
       const { tracking_id: id, recipient, phone, destination, status } = row.record;
-      const created = await client.query(`INSERT INTO parcels(tracking_id,recipient,phone,destination,status,public_tracking_token,estimated_delivery_at)
-        VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING tracking_id`, [id, recipient, phone, destination, status, createPublicTrackingToken(), row.record.estimated_delivery_at ? new Date(row.record.estimated_delivery_at).toISOString() : null]);
+      const created = await client.query(`INSERT INTO parcels(tracking_id,recipient,phone,recipient_email,destination,status,public_tracking_token,estimated_delivery_at)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING tracking_id`, [id, recipient, phone, row.record.recipient_email || null, destination, status, createPublicTrackingToken(), row.record.estimated_delivery_at ? new Date(row.record.estimated_delivery_at).toISOString() : null]);
       if (!created.rowCount) { skipped += 1; continue; }
       const createdEventId = await addEvent(client, { parcelId: id, type: "created", description: "Manifest parcel registered", userId: req.user.id });
       await addSimulatedNotification(client, { parcelId: id, eventId: createdEventId, eventType: "created", recipient: phone });
@@ -466,9 +530,10 @@ router.get("/notifications", requireAuth, allowRoles(...operationalRoles), async
 }));
 
 router.get("/drivers", requireAuth, allowRoles("admin", "dispatcher"), asyncRoute(async (req, res) => {
-  const result = await pool.query(`SELECT d.id,d.name,d.phone,d.created_at,
+  const result = await pool.query(`SELECT d.id,d.name,d.phone,d.email,d.address,(d.portrait_content IS NOT NULL) AS portrait_available,d.created_at,
     EXISTS(SELECT 1 FROM users u WHERE u.driver_id=d.id) AS account_linked,
     count(p.tracking_id)::int AS assigned_count,
+    count(p.tracking_id) FILTER (WHERE p.status='In Transit')::int AS in_transit,
     count(p.tracking_id) FILTER (WHERE p.status='Out for Delivery')::int AS out_for_delivery,
     count(p.tracking_id) FILTER (WHERE p.status='Delivered')::int AS delivered,
     count(p.tracking_id) FILTER (WHERE p.status='Failed')::int AS failed
@@ -489,17 +554,37 @@ router.get("/ratings", requireAuth, allowRoles(...operationalRoles), asyncRoute(
 router.post("/drivers", requireAuth, allowRoles("admin"), asyncRoute(async (req, res) => {
   const id = text(req.body.id || require("crypto").randomUUID(), "id", { max: 100 });
   const name = text(req.body.name, "name", { max: 120 });
-  const phone = text(req.body.phone, "phone", { required: false, max: 40 });
-  const result = await pool.query("INSERT INTO drivers(id,name,phone) VALUES($1,$2,$3) RETURNING id,name,phone,created_at", [id, name, phone]);
+  const phone = text(req.body.phone, "phone", { max: 40 });
+  const address = text(req.body.address, "address", { max: 500 });
+  const email = text(req.body.email, "email", { required: false, max: 254 }) || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Enter a valid driver email address.");
+  if (!/^(?=.*\d)[+0-9().\-\s]{7,30}$/.test(phone)) throw new HttpError(400, "Enter a driver phone number using 7–30 characters and common phone symbols.");
+  const portrait = decodeDriverPortrait(req.body.portrait);
+  const result = await pool.query("INSERT INTO drivers(id,name,phone,email,address,portrait_content,portrait_content_type) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,name,phone,email,address,(portrait_content IS NOT NULL) AS portrait_available,created_at", [id, name, phone, email, address, portrait?.content || null, portrait?.contentType || null]);
   res.status(201).json({ data: result.rows[0] });
 }));
 
 router.patch("/drivers/:id", requireAuth, allowRoles("admin"), asyncRoute(async (req, res) => {
   const name = text(req.body.name, "name", { max: 120 });
-  const phone = text(req.body.phone, "phone", { required: false, max: 40 });
-  const result = await pool.query("UPDATE drivers SET name=$2,phone=$3,updated_at=now() WHERE id=$1 RETURNING id,name,phone,updated_at", [req.params.id, name, phone]);
+  const phone = text(req.body.phone, "phone", { max: 40 });
+  const address = text(req.body.address, "address", { max: 500 });
+  const email = text(req.body.email, "email", { required: false, max: 254 }) || null;
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(400, "Enter a valid driver email address.");
+  if (!/^(?=.*\d)[+0-9().\-\s]{7,30}$/.test(phone)) throw new HttpError(400, "Enter a driver phone number using 7–30 characters and common phone symbols.");
+  const portrait = decodeDriverPortrait(req.body.portrait);
+  const removePortrait = req.body.removePortrait === true;
+  const result = await pool.query(`UPDATE drivers SET name=$2,phone=$3,email=$4,address=$5,
+    portrait_content=CASE WHEN $6 THEN NULL WHEN $7::bytea IS NOT NULL THEN $7 ELSE portrait_content END,
+    portrait_content_type=CASE WHEN $6 THEN NULL WHEN $8::text IS NOT NULL THEN $8 ELSE portrait_content_type END,
+    updated_at=now() WHERE id=$1 RETURNING id,name,phone,email,address,(portrait_content IS NOT NULL) AS portrait_available,updated_at`, [req.params.id, name, phone, email, address, removePortrait, portrait?.content || null, portrait?.contentType || null]);
   if (!result.rowCount) throw new HttpError(404, "Driver not found.");
   res.json({ data: result.rows[0] });
+}));
+
+router.get("/drivers/:id/portrait", requireAuth, allowRoles("admin", "dispatcher"), asyncRoute(async (req, res) => {
+  const result = await pool.query("SELECT portrait_content,portrait_content_type FROM drivers WHERE id=$1", [req.params.id]);
+  if (!result.rowCount || !result.rows[0].portrait_content) throw new HttpError(404, "Driver portrait not found.");
+  res.set("Cache-Control", "no-store").set("X-Content-Type-Options", "nosniff").type(result.rows[0].portrait_content_type).send(result.rows[0].portrait_content);
 }));
 
 router.post("/drivers/:id/retire", requireAuth, allowRoles("admin"), asyncRoute(async (req, res) => {
@@ -545,6 +630,7 @@ router.get("/dispatch/overview", requireAuth, allowRoles(...operationalRoles), a
   const result = await pool.query(`SELECT count(*)::int total,
     count(*) FILTER(WHERE driver_id IS NULL)::int unassigned,
     count(*) FILTER(WHERE driver_id IS NOT NULL)::int assigned,
+    count(*) FILTER(WHERE status='In Transit')::int in_transit,
     count(*) FILTER(WHERE status='Out for Delivery')::int out_for_delivery FROM parcels`);
   res.json({ data: result.rows[0] });
 }));
@@ -582,6 +668,7 @@ router.patch("/driver/parcels/:trackingId/status", requireAuth, allowRoles("driv
     const current = await client.query("SELECT status,phone FROM parcels WHERE tracking_id=$1 AND driver_id=$2 FOR UPDATE", [req.params.trackingId, req.user.driver_id]);
     if (!current.rowCount) throw new HttpError(404, "This parcel is not assigned to your driver account.");
     if (current.rows[0].status === status) throw new HttpError(409, "The parcel already has this status.");
+    if (!canDriverTransition(current.rows[0].status, status)) throw new HttpError(409, "This status change is not valid. Continue only to the next delivery workflow stage.");
     const deliveredAt = status === "Delivered" && current.rows[0].status !== "Delivered" ? new Date() : null;
     await client.query("UPDATE parcels SET status=$2,delivered_at=CASE WHEN $3::timestamptz IS NOT NULL THEN COALESCE(delivered_at,$3) ELSE delivered_at END,updated_at=now() WHERE tracking_id=$1", [req.params.trackingId, status, deliveredAt]);
     const eventId = await addEvent(client, { parcelId: req.params.trackingId, type: "status", status, description: status, userId: req.user.id, ...(deliveredAt ? { occurredAt: deliveredAt } : {}) });
@@ -590,6 +677,14 @@ router.patch("/driver/parcels/:trackingId/status", requireAuth, allowRoles("driv
     await client.query("COMMIT");
     res.json({ data: parcelRow(result.rows[0]) });
   } catch (error) { await client.query("ROLLBACK"); throw error; } finally { client.release(); }
+}));
+
+router.get("/driver/history", requireAuth, allowRoles("driver"), asyncRoute(async (req, res) => {
+  const result = await pool.query(`SELECT e.id,e.parcel_id,p.recipient,p.destination,e.status,e.description,e.occurred_at
+    FROM parcel_events e JOIN parcels p ON p.tracking_id=e.parcel_id
+    WHERE e.created_by=$1 AND e.event_type='status'
+    ORDER BY e.occurred_at DESC,e.id DESC LIMIT 200`, [req.user.id]);
+  res.json({ data: result.rows });
 }));
 
 router.get("/tracking/:trackingId", requireAuth, allowRoles(...operationalRoles), asyncRoute(async (req, res) => {
@@ -633,6 +728,7 @@ router.post("/parcels/:trackingId/ratings", requireAuth, allowRoles("customer"),
 router.get("/reports/summary", requireAuth, allowRoles("admin", "dispatcher"), asyncRoute(async (req, res) => {
   const result = await pool.query(`SELECT count(*)::int total,
     count(*) FILTER(WHERE status='Pending')::int pending,
+    count(*) FILTER(WHERE status='In Transit')::int in_transit,
     count(*) FILTER(WHERE status='Out for Delivery')::int out_for_delivery,
     count(*) FILTER(WHERE status='Delivered')::int delivered,
     count(*) FILTER(WHERE status='Failed')::int failed,
@@ -726,6 +822,10 @@ router.publicTrackingProjection = publicTrackingProjection;
 router.publicDestinationArea = publicDestinationArea;
 router.parseCsv = parseCsv;
 router.decodeProof = decodeProof;
+router.decodeDriverPortrait = decodeDriverPortrait;
 router.previewManifest = previewManifest;
 router.parcelInput = parcelInput;
+router.createTrackingId = createTrackingId;
+router.canTransition = canTransition;
+router.canDriverTransition = canDriverTransition;
 module.exports = router;

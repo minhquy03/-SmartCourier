@@ -19,7 +19,7 @@ function tokenFromInput(value) {
 }
 
 function customerStatusLabel(status) {
-  return status === "Out for Delivery" ? "In Transit" : status;
+  return status;
 }
 
 function safeText(value) {
@@ -32,17 +32,35 @@ function formatEventDate(value) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
 
+function renderDeliveryJourney(data) {
+  const events = Array.isArray(data.events) ? data.events : [];
+  const failed = data.status === "Failed";
+  const currentIndex = ({ Pending: 0, "In Transit": 1, "Out for Delivery": 2, Delivered: 3, Failed: 3 })[data.status] ?? 0;
+  const stages = [
+    { key: "registered", label: "Parcel Registered", matches: event => event.eventType === "created" || event.label === "Parcel registered" },
+    { key: "transit", label: "In Transit", matches: event => event.status === "In Transit" },
+    { key: "out-for-delivery", label: "Out for Delivery", matches: event => event.status === "Out for Delivery" },
+    failed
+      ? { key: "failed", label: "Failed", matches: event => event.status === "Failed", failed: true }
+      : { key: "delivered", label: "Delivered", matches: event => event.status === "Delivered" }
+  ];
+  return `<ol class="customer-timeline" aria-label="Delivery progress">${stages.map((stage, index) => {
+    const state = index < currentIndex ? "completed" : index === currentIndex ? (stage.failed ? "failed-current" : "current") : "upcoming";
+    const event = [...events].reverse().find(item => stage.matches(item) && item.occurredAt && !Number.isNaN(new Date(item.occurredAt).valueOf()));
+    const time = event ? `<time datetime="${safeText(event.occurredAt)}">${safeText(formatEventDate(event.occurredAt))}</time>` : `<span class="customer-stage-date">${state === "upcoming" ? "Not reached" : "Date unavailable"}</span>`;
+    return `<li class="is-${state}"${state === "current" || state === "failed-current" ? ' aria-current="step"' : ""}><span class="customer-timeline-dot" aria-hidden="true"><i class="bi ${state === "completed" ? "bi-check-lg" : stage.failed ? "bi-exclamation-lg" : state === "current" ? "bi-circle-fill" : "bi-circle"}"></i></span><div><p class="customer-timeline-label">${stage.label}</p>${time}</div></li>`;
+  }).join("")}</ol>`;
+}
+
 function renderTracking(data) {
   const status = safeText(data.status);
   const recipient = safeText(data.recipientFirstName);
   const trackingReference = safeText(data.trackingReference);
   const destination = safeText(data.destinationArea);
   const statusIcon = data.status === "Delivered" ? "bi-check-circle-fill" : data.status === "Failed" ? "bi-exclamation-circle-fill" : "bi-truck";
-  const events = Array.isArray(data.events) ? data.events : [];
-  const timeline = events.length
-    ? `<ol class="customer-timeline">${events.map((event) => `<li><span class="customer-timeline-dot" aria-hidden="true"><i class="bi bi-circle-fill"></i></span><div><p class="customer-timeline-label">${safeText(customerStatusLabel(event.label || event.status || "Update"))}</p><time datetime="${safeText(event.occurredAt)}">${safeText(formatEventDate(event.occurredAt))}</time></div></li>`).join("")}</ol>`
-    : '<p class="customer-empty-history">No verified tracking updates are available yet.</p>';
-  const failedDetails = data.status === "Failed" ? `<section class="customer-failed-note" aria-labelledby="customerFailureTitle"><h3 id="customerFailureTitle"><i class="bi bi-info-circle" aria-hidden="true"></i> Delivery attempt update</h3><p>This delivery could not be completed.</p>${data.failureReason ? `<p><strong>Reason:</strong> ${safeText(data.failureReason)}</p>` : ""}${data.failureCustomerNote ? `<p>${safeText(data.failureCustomerNote)}</p>` : ""}${data.failedAttemptAt ? `<p><strong>Attempted:</strong> <time datetime="${safeText(data.failedAttemptAt)}">${safeText(formatEventDate(data.failedAttemptAt))}</time></p>` : ""}<p>Please contact the sender if you need assistance.</p></section>` : "";
+  const timeline = renderDeliveryJourney(data);
+  const lastFailure = data.lastFailure || (data.status === "Failed" ? { reason: data.failureReason, customerNote: data.failureCustomerNote, attemptedAt: data.failedAttemptAt, isCurrent: true } : null);
+  const failedDetails = lastFailure ? `<section class="customer-failed-note" aria-labelledby="customerFailureTitle"><h3 id="customerFailureTitle"><i class="bi bi-info-circle" aria-hidden="true"></i> ${lastFailure.isCurrent ? "Delivery attempt update" : "Previous delivery attempt"}</h3><p>${lastFailure.isCurrent ? "This delivery could not be completed." : "A previous delivery attempt could not be completed. The parcel is being processed for another attempt."}</p>${lastFailure.reason ? `<p><strong>Reason:</strong> ${safeText(lastFailure.reason)}</p>` : ""}${lastFailure.customerNote ? `<p>${safeText(lastFailure.customerNote)}</p>` : ""}${lastFailure.attemptedAt ? `<p><strong>Attempted:</strong> <time datetime="${safeText(lastFailure.attemptedAt)}">${safeText(formatEventDate(lastFailure.attemptedAt))}</time></p>` : ""}<p>Please contact the sender if you need assistance.</p></section>` : "";
 
   resultRegion.innerHTML = `<article class="customer-status-card" aria-labelledby="customerParcelTitle"><div class="customer-result-top"><div><p class="customer-result-reference">Tracking reference · ${trackingReference}</p><h2 class="customer-result-name" id="customerParcelTitle">${recipient ? `Hello, ${recipient}` : "Parcel found"}</h2></div><span class="customer-status-pill" data-status="${status}"><i class="bi ${statusIcon}" aria-hidden="true"></i>${safeText(customerStatusLabel(data.status))}</span></div>${destination ? `<div class="customer-destination"><i class="bi bi-geo-alt" aria-hidden="true"></i><span>Destination area: <strong>${destination}</strong></span></div>` : ""}${failedDetails}</article><section class="customer-timeline-card" aria-labelledby="trackingTimelineTitle"><h2 id="trackingTimelineTitle">Verified delivery updates</h2>${timeline}</section>${data.status === "Delivered" ? `<section class="customer-rating-card" id="customerRatingSlot" aria-label="Customer rating" aria-live="polite"><p class="customer-rating-loading" role="status">Checking rating options…</p></section>` : ""}`;
   if (data.status === "Delivered") loadCustomerRatingPanel(data.trackingReference);

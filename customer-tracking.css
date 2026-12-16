@@ -31,6 +31,7 @@
 .customer-status-pill[data-status="Failed"] { color: var(--status-failed-text); background: var(--status-failed-bg); }
 .customer-status-pill[data-status="Pending"] { color: var(--status-pending-text); background: var(--status-pending-bg); }
 .customer-status-pill[data-status="Out for Delivery"] { color: var(--status-transit-text); background: var(--status-transit-bg); }
+.customer-status-pill[data-status="In Transit"] { color: var(--status-transit-text); background: var(--status-transit-bg); }
 .customer-destination { display: flex; align-items: flex-start; gap: 9px; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--color-border); color: var(--color-text-secondary); font-size: 14px; }
 .customer-destination i { color: var(--color-primary); }
 .customer-failed-note { margin: 14px 0 0; padding: 12px; color: var(--status-failed-text); background: var(--status-failed-bg); border-radius: 8px; font-size: 13px; }
@@ -39,9 +40,17 @@
 .customer-timeline li { position: relative; display: grid; grid-template-columns: 20px 1fr; gap: 12px; padding: 0 0 18px; }
 .customer-timeline li:last-child { padding-bottom: 0; }
 .customer-timeline li:not(:last-child)::before { position: absolute; top: 16px; bottom: -1px; left: 7px; width: 2px; background: var(--color-border); content: ""; }
+.customer-timeline li.is-completed:not(:last-child)::before { background: var(--color-primary); }
 .customer-timeline-dot { position: relative; z-index: 1; width: 16px; height: 16px; display: grid; place-items: center; color: var(--color-primary); background: var(--color-surface); border: 2px solid var(--color-primary); border-radius: 50%; font-size: 7px; }
+.customer-timeline li.is-completed .customer-timeline-dot { color: #fff; background: var(--color-primary); border-color: var(--color-primary); font-size: 10px; }
+.customer-timeline li.is-current .customer-timeline-dot { color: #fff; background: var(--color-primary); border-color: var(--color-primary); box-shadow: 0 0 0 4px var(--color-primary-soft); }
+.customer-timeline li.is-upcoming .customer-timeline-dot { color: var(--color-text-muted); background: var(--color-background); border-color: var(--color-border); }
+.customer-timeline li.is-failed-current .customer-timeline-dot { color: #fff; background: var(--status-failed-text); border-color: var(--status-failed-text); box-shadow: 0 0 0 4px var(--status-failed-bg); }
 .customer-timeline-label { margin: 0; font-size: 14px; font-weight: 600; }
+.customer-timeline li.is-upcoming .customer-timeline-label { color: var(--color-text-muted); font-weight: 500; }
+.customer-timeline li.is-failed-current .customer-timeline-label { color: var(--status-failed-text); }
 .customer-timeline time { display: block; margin-top: 3px; color: var(--color-text-muted); font-size: 12px; }
+.customer-stage-date { display: block; margin-top: 3px; color: var(--color-text-muted); font-size: 12px; }
 .customer-empty-history { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
 .customer-rating-card { margin-top: 16px; padding: clamp(20px, 4vw, 28px); background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
 .customer-rating-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }

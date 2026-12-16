@@ -63,7 +63,8 @@ test("delivery timing migration adds nullable fields without backfilling legacy 
   assert.match(timingMigration, /ADD COLUMN delivered_at timestamptz/);
   assert.doesNotMatch(timingMigration, /\b(UPDATE|DELETE|DROP|TRUNCATE)\b/i);
   const apiSource = fs.readFileSync(path.join(__dirname, "../routes/api.js"), "utf8");
-  assert.match(apiSource, /const deliveredAt = input\.status === "Delivered" && before\.rows\[0\]\.status !== "Delivered"[\s\S]*?delivered_at=COALESCE\(delivered_at,\$2\)[\s\S]*?occurredAt: deliveredAt/);
+  assert.match(apiSource, /router\.patch\("\/driver\/parcels\/:trackingId\/status"[\s\S]*?const deliveredAt = status === "Delivered"[\s\S]*?delivered_at=CASE[\s\S]*?occurredAt: deliveredAt/);
+  assert.match(apiSource, /Object\.hasOwn\(req\.body, "status"\)\) throw new HttpError\(403/);
   assert.match(apiSource, /Estimated delivery must be a valid ISO 8601 date with timezone/i);
 });
 

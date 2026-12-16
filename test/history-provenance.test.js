@@ -5,6 +5,9 @@ const path = require("node:path");
 const vm = require("node:vm");
 
 const dashboardSource = fs.readFileSync(path.join(__dirname, "..", "dashboard.js"), "utf8");
+const driverSource = fs.readFileSync(path.join(__dirname, "..", "driver.js"), "utf8");
+const customerSource = fs.readFileSync(path.join(__dirname, "..", "customer-tracking.js"), "utf8");
+const apiSource = fs.readFileSync(path.join(__dirname, "..", "server", "routes", "api.js"), "utf8");
 
 function evaluateDashboard(startMarker, endMarker, globals, exportsExpression) {
     const start = dashboardSource.indexOf(startMarker);
@@ -16,21 +19,12 @@ function evaluateDashboard(startMarker, endMarker, globals, exportsExpression) {
     return context.exports;
 }
 
-function getHistoryFunctions() {
-    return evaluateDashboard(
-        "function getCustomerHistoryEntries(",
-        "function renderCustomerRatingSection(",
-        {},
-        "{ getCustomerHistoryEntries }"
-    );
-}
-
 test("missing history is initialized once with inferred entries and no fabricated timestamps", () => {
     const parcels = [{ id: "SC1001", driver: "Rahim", status: "Delivered" }];
     let saves = 0;
     const functions = evaluateDashboard(
         "function initializeParcelHistory(",
-        "function updateParcelStatus(",
+        "// 3. DISPATCHER DASHBOARD",
         { parcels, saveParcels: () => { saves += 1; } },
         "{ initializeParcelHistory }"
     );
@@ -38,7 +32,7 @@ test("missing history is initialized once with inferred entries and no fabricate
     functions.initializeParcelHistory();
     const firstHistory = JSON.stringify(parcels[0].history);
     assert.deepEqual(Array.from(parcels[0].history, event => event.status), [
-        "Parcel Registered", "Driver Assigned", "Out for Delivery", "Delivered"
+        "Parcel Registered", "Driver Assigned", "In Transit", "Out for Delivery", "Delivered"
     ]);
     assert.ok(parcels[0].history.every(event => event.isInferred === true));
     assert.ok(parcels[0].history.every(event => !Object.hasOwn(event, "time")));
@@ -55,7 +49,7 @@ test("existing unmarked history remains byte-for-byte equivalent and is treated 
     let saves = 0;
     const functions = evaluateDashboard(
         "function initializeParcelHistory(",
-        "function updateParcelStatus(",
+        "// 3. DISPATCHER DASHBOARD",
         { parcels: [parcel], saveParcels: () => { saves += 1; } },
         "{ initializeParcelHistory }"
     );
@@ -67,35 +61,19 @@ test("existing unmarked history remains byte-for-byte equivalent and is treated 
     assert.equal(saves, 0);
 });
 
-test("real status updates create explicitly recorded timestamps even when old history is absent", () => {
-    const parcel = { status: "Pending" };
-    const functions = evaluateDashboard(
-        "function updateParcelStatus(",
-        "function renderDispatcher(",
-        { refreshDashboard() {} },
-        "{ updateParcelStatus }"
-    );
-
-    functions.updateParcelStatus(parcel, "Delivered");
-
-    assert.equal(parcel.history.length, 1);
-    assert.equal(parcel.history[0].status, "Delivered");
-    assert.equal(parcel.history[0].isInferred, false);
-    assert.ok(Number.isFinite(Date.parse(parcel.history[0].time)));
+test("real delivery status timestamps are recorded by the Driver Portal API workflow", () => {
+    assert.match(driverSource, /\/api\/driver\/parcels\//);
+    assert.match(apiSource, /router\.patch\("\/driver\/parcels\/:trackingId\/status"[\s\S]*?const deliveredAt = status === "Delivered"[\s\S]*?addEvent\(client, \{ parcelId: req\.params\.trackingId, type: "status"/);
+    assert.match(apiSource, /occurred_at/);
 });
 
-test("customer timeline hides inferred events and never presents legacy timestamps as verified", () => {
-    const { getCustomerHistoryEntries } = getHistoryFunctions();
-    const events = getCustomerHistoryEntries({ history: [
-        { status: "Delivered", time: "2026-04-04T12:00:00Z", isInferred: true },
-        { status: "Pending", time: "2026-04-01T08:00:00Z" },
-        { status: "Delivered", time: "2026-04-03T18:00:00Z", isInferred: false }
-    ] });
-
-    assert.deepEqual(Array.from(events, event => event.label), ["Delivered", "Pending"]);
-    assert.equal(events[0].formattedDate, new Date("2026-04-03T18:00:00Z").toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }));
-    assert.equal(events[1].formattedDate, "Date not verified");
-    assert.equal(events[1].time, "");
+test("public customer timeline consumes server-verified event timestamps only", () => {
+    assert.match(customerSource, /const events = Array\.isArray\(data\.events\) \? data\.events : \[\]/);
+    assert.match(customerSource, /item\.occurredAt && !Number\.isNaN\(new Date\(item\.occurredAt\)\.valueOf\(\)\)/);
+    assert.match(apiSource, /event_type IN \('created','status'\)/);
+    assert.match(apiSource, /event_type IN \('status','created'\)/);
+    assert.match(apiSource, /events: events\.map\(\(event\) => \(\{ label:/);
+    assert.doesNotMatch(apiSource.slice(apiSource.indexOf("function publicTrackingProjection"), apiSource.indexOf("function ", apiSource.indexOf("function publicTrackingProjection") + 10)), /failure_internal_note|internalNote/);
 });
 
 test("report and actual-delivery timestamps use genuine events only, including mixed histories", () => {

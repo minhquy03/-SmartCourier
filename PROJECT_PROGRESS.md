@@ -6,8 +6,8 @@
 - **Repository:** `https://github.com/minhquy03/-SmartCourier`
 - **Active local repository:** `C:\Users\minhq\OneDrive\Desktop\Workspace\Cloud Computing\smartcourier-cloud` (root repository, branch `main`)
 - **Technology stack:** HTML, CSS, vanilla JavaScript, Bootstrap 5.3.3 CSS, Bootstrap Icons 1.11.3, Chart.js
-- **Architecture:** Single-page frontend in `index.html`; shared styles/tokens in `style.css`; toast utility in `ui.js`; application rendering and business logic in `dashboard.js`; browser localStorage persistence. Root `data.js`, `dispatcher.js`, `driver.js`, and `tracking.js` are empty and not loaded. Phase 8 adds a local Node.js/Express REST API and PostgreSQL persistence alongside the existing frontend.
-- **Status:** Phases 1â€“4 were previously reported complete. Phase 5 implementation is present with some verification and QA cleanup incomplete. Phases 6â€“8 are implemented to varying extents; Phase 6/7 browser acceptance remains blocked by the computer-use runtime package-config access issue diagnosed on 2026-12-11. Phase A audit is complete and Phase B Reports & Analytics work is in progress. Phases Câ€“I are not started.
+- **Architecture:** Admin operations use the HTML/Bootstrap/vanilla-JavaScript SPA in `index.html`, shared tokens/styles in `style.css`, toast utility in `ui.js`, and rendering/API logic in `dashboard.js`; Express/PostgreSQL serves the protected `/admin` portal and REST API. Customer tracking is a separate public token page. The Driver Portal is now being added as a separate role-gated page (`driver.html`, `driver.js`, `driver.css`). Root `data.js`, `dispatcher.js`, and `tracking.js` remain unused placeholders.
+- **Status:** Phases B and C remain NOT ACCEPTED because browser acceptance and end-to-end workflows are incomplete. A final-completion audit is in progress. Driver Portal source implementation has started; its full write-flow acceptance is waiting on a separate disposable QA database. See Section X for the latest source-verified status, tests, and next steps; this section supersedes older conflicting phase/status notes below.
 - **Design:** Professional SaaS, Light Sidebar, Inter, centralized CSS custom properties.
 
 ## B. Completed Phases
@@ -839,3 +839,270 @@ C:\Users\minhq\AppData\Local\npm-cache\_logs
 1. Allow the browser execution environment to fetch the existing approved CDN/font assets (`cdn.jsdelivr.net` and `fonts.googleapis.com`) through the normal network policy, then rerun the same five read-only tests and review fresh screenshots.
 2. Provide a separately provisioned disposable QA database/connection for Scenarios 1–3; never write these scenarios to the current `smartcourier` database.
 3. After all scenarios pass with screenshots, zero unexpected console/page/API errors, and verified QA cleanup counts, update acceptance status. Do not mark Phases B/C accepted before then.
+
+## X. Master Final Completion Audit and Phase 1 — Driver Portal (2026-12-14)
+
+### Repository state and safety
+
+- Audited the root repository on branch `main`. Before this work the only changed tracked file was `manifest-template.csv`; its three `SC-QA-20261214-*` rows and blank row are pre-existing user edits. They were inspected and left untouched.
+- No package manifest/lockfile, environment file, database migration, or database record was modified. No commit, push, or deployment occurred.
+- Read-only database snapshot before and after route smoke checks was unchanged: database `smartcourier`, role `smartcourier_app`, users 1, parcels 6, drivers 3, ratings 0, proofs 1, simulated notifications 12. The database was not used for QA writes.
+- Port 3000 was free before smoke testing. This task started the existing project with `npm.cmd start`, verified routes, then stopped only that process.
+
+### Source-verified eight-phase status and gaps
+
+| Workstream | Current source finding | Status |
+|---|---|---|
+| Existing Admin/Customer foundation and required scenarios | Express/PostgreSQL API, protected Admin SPA, token tracking, failure/proof, manifest import, simulated notifications, ETA/delivered-time reporting, and existing business modules are present. Historical implementation does not equal acceptance. | Implemented in source; browser/DB acceptance incomplete. |
+| Phase 1 — Driver workflow | No separate Driver UI existed. Added a role-gated login and portal, own assigned parcel list, own submitted-status history, forward status controls, failed-attempt reason/customer note/optional proof, and Admin account provisioning from Driver Management. Driver cannot access internal notes or proof-download API. | Source implemented; isolated end-to-end write tests BLOCKED pending QA DB. |
+| Phase 2 — Dispatcher freshness | No polling, SSE, or WebSocket mechanism exists in `dashboard.js`. Existing board refresh occurs through user navigation/actions. | GAP — not implemented. |
+| Phase 3 — weak/offline network | No IndexedDB/local durable pending queue, online retry handler, explicit sync states, or request idempotency key exists. Current driver requests are immediate fetches; status is refreshed only after a successful response. | GAP — not implemented. |
+| Phase 4 — notification reliability | Status event and simulated notification are written within the same transaction; `simulated_notifications.parcel_event_id` is UNIQUE and insertion uses `ON CONFLICT DO NOTHING`. Same-state status writes are rejected. No durable client request key exists, so this does not prove retry idempotency under arbitrary reconnect/replay or concurrent request tests. | Partially implemented; database-backed concurrency/idempotency tests remain. |
+| Phase 5 — public tracking scalability | Public token lookup has a unique partial index; event history has a `(parcel_id, occurred_at, id)` index; endpoint rate limiting is in-memory at 40 requests per 15 minutes per process and lookup uses two sequential queries. No load test or latency distribution is present. | Security/index foundations present; performance NOT TESTED. |
+| Phase 6 — browser acceptance | Playwright Test 1.66 and project-local Chromium are available. The latest five read-only tests reached the UI assertions but failed their final diagnostics because Bootstrap, Icons, Chart.js, and Inter CDN requests returned `ERR_NETWORK_ACCESS_DENIED`. No write scenarios can target the current database. | Browser acceptance BLOCKED; Phases B/C remain NOT ACCEPTED. |
+| Phase 7 — external assets | `index.html`, `admin-login.html`, and `customer-tracking.html` reference Bootstrap CSS 5.3.3 and Bootstrap Icons 1.11.3 on jsDelivr; `index.html` references unpinned `chart.js`; `style.css` imports Inter weights 400/500/600/700/800 from Google Fonts. No matching `vendor/` or `node_modules/` assets exist. | Confirmed browser-reliability gap. Local asset acquisition needs approval because assets/packages are absent and the current browser network policy blocks the hosts. |
+| Phase 8 — regression | The existing suite is mostly pure helper/source-contract tests. No live write test is run against a disposable DB; browser tests include five read-only cases and three skipped write scenarios. | Regression baseline 54/54 Node tests passes; full professor scenarios NOT ACCEPTED. |
+
+### Phase 1 files and behavior implemented
+
+- Added `driver-login.html`, `driver-login.css`, `driver-login.js`; successful login accepts only role `driver` and redirects to `/driver`.
+- Added `driver.html`, `driver.css`, `driver.js`; the page renders assigned active parcels and status events submitted by the current driver account, supports Out for Delivery → Delivered progression, allows a failed attempt with structured reason/customer-safe note/optional validated proof, and refreshes only after server response. No route/GPS order or ETA is fabricated.
+- Updated `server/index.js` with public driver login asset routes, a login route, and a server-side `/driver` role gate.
+- Updated `server/routes/api.js`: added `GET /api/driver/history` scoped to the authenticated user’s own events; permitted the failure route for drivers only after locking and verifying parcel assignment; rejected driver-supplied internal notes; left proof retrieval restricted to Admin/Dispatcher; restricted driver status changes to forward transitions on parcels locked by assigned driver ID. No schema change/migration is required.
+- Updated Admin Driver Management in `index.html` and `dashboard.js` to allow Admins to create a driver login bound to an existing profile with the existing `POST /api/users` route and minimum 12-character password rule.
+- Updated `SERVER_README.md`; added `server/test/phase-driver-portal.test.js` with source/route contract coverage.
+
+### Tests performed
+
+- Baseline before Phase 1 edits: `npm.cmd test` — 49/49 PASS.
+- After implementation: `npm.cmd test` — 54/54 PASS (5 added Driver Portal contract tests).
+- `node --check` across all 174 JavaScript files outside `node_modules` and QA artifacts — 174 PASS, 0 errors.
+- `git diff --check` with `core.whitespace=cr-at-eol` — PASS. Default Git whitespace check treats the repository’s CRLF lines as trailing whitespace; no line-ending normalization was performed.
+- Read-only HTTP smoke after starting local server: `/api/health` 200/database connected; `/driver/login` 200; unauthenticated `/driver` 302 to `/driver/login`; `/driver.js`, `/driver.css`, `/driver-login.js` 200; unauthenticated `/api/driver/history` 401. Existing Admin login returned 200 and Admin session opening `/driver` returned 403. Server stopped after checks.
+- Database count snapshot before/after the read-only smoke matched exactly (see above). No QA data was added or cleaned up.
+- Browser visual acceptance of new screens, login as a driver, assignment isolation over real HTTP, status writes, failure/proof, and driver history persistence remain NOT TESTED. The current database has no QA isolation and was not written to. A separate disposable QA database is available from the user but its connection has not yet been configured in the test environment.
+
+### Exact next steps and approval gates
+
+1. Configure the separate disposable QA database connection for the test process (prefer the ignored `.env.qa` or a process-scoped `DATABASE_URL`; do not put credentials in chat or commit them). Verify database name/role and empty/known QA counts before any writes. Keep the current `smartcourier` database untouched.
+2. Complete Phase 1 browser/API acceptance against QA: provision one QA driver login and assigned QA parcel; test sign-in, only-own-parcel filtering, forward status, failed reason/customer note/proof, Admin-only proof retrieval, other-driver denial, history after reload, and cleanup only of positively identified QA rows with before/after counts. Do not start Phase 2 until this has no unresolved regression.
+3. Phase 2 plan: add bounded Dispatcher polling (target interval below 30 seconds, pause hidden tab, avoid overlap, retain last good render on network error), then use two sessions and measure update latency.
+4. Phase 3 plan: design a durable IndexedDB pending-update queue plus additive event idempotency constraint; verify payload/key conflicts, retry, reload, offline/online transitions, and duplicate-notification prevention on QA before proceeding.
+5. Phase 4 plan: add database-backed concurrency/rollback/retry tests for event and notification atomicity; preserve SIMULATED-only behavior.
+6. Phase 5 plan: create a no-new-dependency Node HTTP load harness if it can safely target the QA DB/server; measure concurrency, RPS, average/p95/p99, errors, and status distribution. Do not test against the current development database or invent a target.
+7. Before Phase 6 full acceptance, approve local asset acquisition. Exact existing dependencies to preserve: Bootstrap 5.3.3, Bootstrap Icons 1.11.3, Chart.js currently unpinned (pin an exact version only after approval), Inter requested weights 400/500/600/700/800. Recommended vendor paths: `vendor/bootstrap/5.3.3/`, `vendor/bootstrap-icons/1.11.3/`, `vendor/chart.js/<approved-version>/`, and `vendor/inter/`. Required sources: `https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css`, `https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css`, current `https://cdn.jsdelivr.net/npm/chart.js`, and `https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap`. Do not install/download until approved access and license notice handling are confirmed.
+8. After assets are local and loaded, rerun Desktop 1440×900, Tablet 1024×768, and Mobile 390×844 Browser acceptance and collect screenshots, Console/Network errors, then complete Phases 6–8 and update every professor criterion with evidence-backed PASS/FAIL/BLOCKED/NOT TESTED.
+
+No later phase is marked complete by this audit. No commit, push, deployment, destructive migration, or write against the current database occurred.
+
+## Y. QA database isolation and local vendor asset continuation (2026-12-14)
+
+### Scope and starting state
+
+- Read the supplied master prompt, this checkpoint, `SERVER_README.md`, `package.json`, `.gitignore`, `.env.example`, database connection/migration code, Express static routes/CSP, relevant HTML/CSS, and existing tests before editing.
+- The supplied attachment ends during Phase B8 after “Run the existing test suite”; any later requirements in that pasted document were unavailable.
+- Existing project edits were preserved, including the pre-existing user edit to `manifest-template.csv`. No database record, existing environment file, or local asset was overwritten.
+- Current user-provided disposable QA connection is not yet present in the workspace. `.env.qa` did not exist at inspection time. `.gitignore` already ignores `.env.*`; `git check-ignore` previously confirmed `.env.qa` would be ignored.
+
+### Task A — QA database audit and guarded commands
+
+- The application reads only `DATABASE_URL` in `server/db/pool.js`. The normal migration and server startup load `.env`; the migration runner also assigns missing public tracking tokens after applying migrations, so it must never run against the development DB for these tests.
+- Existing migration SQL is additive, but the migration runner has the token assignment side effect above. QA must be an explicitly separate, empty/known database before migration.
+- The local development connection uses database `smartcourier` and role `smartcourier_app`; inspection found the role lacks `CREATEDB` and superuser rights. No QA DB was created and no migration was run.
+- Added `server/scripts/qa-env.js`, which requires `.env.qa` itself to define `DATABASE_URL`, validates PostgreSQL protocol and the exact database name `smartcourier_qa`, checks it is not the development database name, and only then sets the QA connection in-process. It never prints connection credentials and never falls back to the parent environment or `.env`.
+- Added `server/scripts/qa-migrate.js` and `server/scripts/run-qa-suite.js`, with `db:qa:migrate` and `test:qa` package scripts. Both stop before database activity if `.env.qa` is missing or invalid. No `db:qa:create` command is provided because the current DB role lacks permission and a privileged create command would be unsafe without an approved administrator connection.
+- Added four pure validation tests in `server/test/qa-env.test.js` for missing connection, wrong/development database rejection, and credential-safe output.
+- Current barrier: provide the dedicated QA connection by creating the ignored local `.env.qa` file (do not send its secret in chat) with `DATABASE_URL=postgresql://.../smartcourier_qa` and optional `DB_SSL=false|true`, or provide a secure workspace-managed secret mechanism. If the database does not exist, the PostgreSQL administrator must provision `smartcourier_qa` and grant a dedicated QA role access; the project will not alter service privileges.
+- Database-backed driver acceptance, QA migration, seed creation, and cleanup are BLOCKED. The existing development database was not used for writes.
+
+### Task B — runtime asset inventory and acquisition status
+
+| Asset | Current reference/version | Active root-project usage | License handling |
+|---|---|---|---|
+| Bootstrap CSS | `https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css` (5.3.3) | `index.html`, `admin-login.html`, `customer-tracking.html`, `driver.html`, `driver-login.html`, `components-preview.html` | Preserve upstream MIT license notice. |
+| Bootstrap Icons CSS/font | `https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css` (1.11.3), associated WOFF2/WOFF font files | Same six HTML pages | Preserve upstream MIT license notice and font files referenced by the CSS. |
+| Chart.js | `https://cdn.jsdelivr.net/npm/chart.js` (unversioned in current HTML; historical resolved version cannot be established) | `index.html`; `dashboard.js` initializes Dashboard/Reports charts | Proposed compatible local pin: 4.6.3, current upstream package version observed in official repository audit; include MIT notice. This requires installing/replacing an unpinned runtime source and is not asserted to be the previously resolved version. |
+| Inter | `https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap` | `style.css`, shared by the six pages | SIL Open Font License 1.1; keep OFL and copyright notice with the selected font files. |
+
+- No Bootstrap JavaScript is referenced or needed by current markup; no Bootstrap JS file is included in this migration plan.
+- Express currently serves explicit project files and does not expose a general `/assets` static path. Its CSP still permits the CDN/font hosts. Neither was changed because the vendor files could not be obtained and adding references to absent files would break the UI.
+- Expected local locations if ordinary approved network access is restored: `assets/vendor/bootstrap/5.3.3/css/bootstrap.min.css`; `assets/vendor/bootstrap-icons/1.11.3/font/bootstrap-icons.min.css` and its referenced font files; `assets/vendor/chart.js/4.6.3/chart.umd.min.js`; `assets/vendor/inter/InterVariable.woff2` plus OFL/copyright. Express should serve `/assets` only after those files are present and verified.
+- Normal `Invoke-WebRequest -Method Head` probes to jsDelivr (Bootstrap, Icons, Chart.js) and Google Fonts all failed with “Unable to connect to the remote server.” Per instruction, no alternative download route or network/security bypass was attempted. No asset files or frontend references were changed.
+- The separate nested `smartcourier-cloud/` checkout is not served by the active root Express project; it was not modified.
+
+### Verification performed in this continuation
+
+| Check | Status | Evidence/result |
+|---|---|---|
+| `npm.cmd test` | PASS | 58/58 tests passed, including the four new QA-configuration guards. An initial run exposed that the QA runner filename was auto-discovered as a test; the runner was renamed to `run-qa-suite.js`, then the complete suite passed. |
+| `node --check` on QA helper, migration wrapper, test runner, and QA config tests | PASS | All four JavaScript syntax checks passed. |
+| `npm.cmd run db:qa:migrate` without `.env.qa` | BLOCKED safely | Exited before connecting: “Missing .env.qa”. No fallback to `.env`, DB connection, migration, or record write occurred. |
+| `npm.cmd run test:qa` without `.env.qa` | BLOCKED safely | Exited before running the suite/connecting: “Missing .env.qa”. No fallback or DB write occurred. |
+| External asset reachability via normal HEAD requests | BLOCKED | All four origins returned unable-to-connect errors. No assets were downloaded. |
+| Express local vendor asset HTTP checks / browser pages / viewports | NOT TESTED | No local vendor files exist, so no local routes were added and browser verification was not meaningful. |
+| QA database existence, migration, role permissions, before/after table counts, Driver Portal workflows | BLOCKED | A separate connection/database has not been configured in `.env.qa`; current dev role is not privileged enough to provision one. |
+| Development database writes | PASS (none performed) | No command in this continuation connected for writes; QA wrappers refused before connection. |
+| `git diff --check` for newly staged source changes | PASS | No diagnostics for `package.json`, QA scripts, or QA tests. Existing user-edited `manifest-template.csv` was not touched. |
+
+### Files changed in this continuation
+
+- Modified `package.json` to add guarded `db:qa:migrate` and `test:qa` scripts.
+- Added `server/scripts/qa-env.js`, `server/scripts/qa-migrate.js`, and `server/scripts/run-qa-suite.js`.
+- Added `server/test/qa-env.test.js`.
+- Appended this checkpoint section to `PROJECT_PROGRESS.md`.
+- No asset files were created; no frontend HTML/CSS, Express static configuration, CSP, database schema, database data, `.env`, `.env.qa`, or package lock were changed.
+
+### Exact next steps
+
+1. Provision an isolated `smartcourier_qa` PostgreSQL database and dedicated least-privilege QA user using an approved admin connection; do not reuse the development role. Place the connection in the ignored `.env.qa` locally and verify its database identity/counts before migrations. Do not send secrets in chat.
+2. Run `npm.cmd run db:qa:migrate`, confirm migrations/tables/indexes, and record QA database identity and baseline counts. Run `npm.cmd run test:qa`; then implement/run isolated DB-backed Driver Portal workflow tests and clean only uniquely identified QA rows after identity/count checks.
+3. Restore ordinary approved outbound access to the official asset sources (or ask the workspace administrator to enable standard access). Retry only the exact official URLs listed above once ordinary access is confirmed. Verify file signatures, exact versions, and license files before editing references.
+4. Once assets exist, update the six root HTML references and `style.css`, add Express static asset serving and tighten CSP to same-origin, then run direct HTTP checks, the existing suite, and Playwright browser checks at 1440×900, 1024×768, and 390×844.
+5. Keep all browser and DB-backed acceptance marked BLOCKED/NOT TESTED until those checks actually run. Phases B/C are not accepted. Do not commit, push, or deploy.
+
+## Z. PostgreSQL authorization and safe browser preflight (2026-12-14)
+
+### Environment and database authorization inspection
+
+- PostgreSQL 18 is installed under `C:\Program Files\PostgreSQL\18`; `psql.exe`, `pg_isready.exe`, `pg_ctl.exe`, `initdb.exe`, and `createdb.exe` are present. The Windows service `postgresql-x64-18` reports Running/Automatic. `pg_isready` reports `127.0.0.1:5432` accepting connections.
+- pgAdmin 4 is installed at `C:\Program Files\PostgreSQL\18\pgAdmin 4\runtime\pgAdmin4.exe`; no pgAdmin process was running. Its presence does not provide an authenticated administrator session. No `PG*` credentials were present in the execution environment; `.pgpass` and `.env.qa` were absent. The configured development database URL points to the application connection (password was not read out or logged).
+- Sanitized `.env` metadata: database `smartcourier`, host `127.0.0.1`, port `5432`, role `smartcourier_app`; no password/token was displayed. A read-only query verified `rolsuper=false`, `rolcreatedb=false`, and `smartcourier_qa` does not exist. A `Get-CimInstance` attempt to read Windows service command metadata returned Access Denied; no permission changes were attempted.
+- Result: there is no already available authorized administrator connection in this execution environment. Do not attempt database creation through `smartcourier_app`. No role, database, schema, or database record was changed.
+
+### Safe read-only browser checks
+
+- The project-local browser exists at `.playwright-browsers/chromium-1259/chrome-win64/chrome.exe`; the project Playwright config already sets `PLAYWRIGHT_BROWSERS_PATH` to `.playwright-browsers`, so no configuration change was needed. Actual launched browser version: Chromium `160.0.8195.19`.
+- Port 3000 was free. Started the existing project with `npm.cmd start`; `/api/health` returned `status=ok`, `database=connected`. The server process started for these checks was stopped afterward.
+- A Playwright script ran in-memory without writing screenshots/artifacts or modifying parcel data. Protected Admin route redirect, Admin sign-in, navigation through Dashboard, Parcels, Dispatcher, Drivers, Customer Tracking, and Reports, and an existing public tracking link all passed. Navigation DOM visibility and measured page overflow checks passed at 1440×900, 1024×768, and 390×844. These are degraded-render checks only, not styled visual acceptance.
+- Browser Console/Network: Bootstrap 5.3.3 CSS, Bootstrap Icons 1.11.3 CSS, Chart.js, and Google Fonts Inter requests returned `net::ERR_NETWORK_ACCESS_DENIED`. Console also reported `/favicon.ico` 404. No uncaught page errors occurred; no same-origin HTTP errors were captured by the page response listener. No screenshots were produced so existing screenshots were preserved.
+- A first harness attempt in Windows Temp hit `EPERM` while Node resolved the script under `C:\Users\minhq\AppData`; its one uniquely named temporary script was removed after a narrowly scoped cleanup request. The successful browser harness ran from the project workspace and removed its temporary project file. No permissions or security settings were changed.
+- The Admin login endpoint was source-inspected and performs a user `SELECT` and password verification only; no parcel, driver, rating, proof, or notification write workflow was invoked. The current development database was not modified.
+
+### Manual action needed and next steps
+
+1. Open pgAdmin 4 from Windows Start. Use an already known PostgreSQL administrator account (usually the `postgres` account created during installation). If you do not know its password, ask the person who installed PostgreSQL or your administrator to provision the QA database; do not change/reset the existing database or paste passwords into chat.
+2. In pgAdmin, connect to the local PostgreSQL 18 server as an administrator. Create a login role named `smartcourier_qa_app` with LOGIN and a new password. Do not grant it SUPERUSER or CREATEDB. Then create database `smartcourier_qa` with owner `smartcourier_qa_app`. These actions add only the isolated QA database and role; do not edit `smartcourier`.
+3. In the project root, create the already Git-ignored `.env.qa` containing `DATABASE_URL=postgresql://smartcourier_qa_app:<URL-encoded-password>@127.0.0.1:5432/smartcourier_qa` and `DB_SSL=false`. Keep the password local. Do not commit the file.
+4. Tell Codex that provisioning is complete (do not send the password). Codex can then verify QA identity/empty baseline, run guarded `npm.cmd run db:qa:migrate`, and perform uniquely identified write tests only against `smartcourier_qa`.
+5. Browser route/navigation tests can be repeated after local vendor assets are available. External asset downloads remain blocked by network access; no alternate route was used. Phases B/C and visual/browser acceptance remain NOT ACCEPTED.
+
+### Changes and verification in this continuation
+
+- Only `PROJECT_PROGRESS.md` was modified in this continuation. Existing uncommitted project files and `manifest-template.csv` were preserved. No dependency, permission, database, deployment, commit, or push change occurred.
+- Read-only DB authorization query: PASS; confirms app role is not an administrator and QA database is absent.
+- Local app health and browser route/navigation checks: PASS as specified above; visual styling: BLOCKED by external assets.
+- No screenshots or test data were written. QA database-backed scenarios remain BLOCKED pending manual provisioning.
+
+## AA. Read-only PostgreSQL administrator recovery investigation (2026-12-14)
+
+### Installation and configuration
+
+- Windows service: `postgresql-x64-18`, display name `postgresql-x64-18 - PostgreSQL Server 18`, Automatic start, currently Running.
+- Service account: `NT AUTHORITY\NetworkService`.
+- Executable/service command: `C:\Program Files\PostgreSQL\18\bin\pg_ctl.exe runservice -N postgresql-x64-18 -D C:\ProgramData\PostgreSQL\18\data -w`.
+- Data directory: `C:\ProgramData\PostgreSQL\18\data`.
+- Configuration files: `postgresql.conf`, `pg_hba.conf`, and `pg_ident.conf` in that data directory. Read-only inspection confirmed all three exist. `postgresql.conf` sets port 5432 and `listen_addresses='*'`.
+- Authentication rules in `pg_hba.conf`: local socket, IPv4 loopback `127.0.0.1/32`, IPv6 loopback `::1/128`, and local/loopback replication rules all use `scram-sha-256`. No `trust`, `password`, or `md5` rule was found in active rules. The host rules inspected are loopback-only despite the listener binding to all interfaces. The file was not changed.
+
+### Roles, existing admin access, and installation logs
+
+- A read-only role query found one administrative role: `postgres` (`SUPERUSER`, `CREATEDB`, and `CREATEROLE`). `smartcourier_app` is not a member of it and remains `NOSUPERUSER`, `NOCREATEDB`, and `NOCREATEROLE`.
+- No usable administrator connection was found in this execution environment. The project `.env` configures only the app role for the development DB; no `PG*` credential environment variables or `.pgpass` file are available. pgAdmin 4 is installed, but no pgAdmin process/session was running. The Codex sandbox could not inspect the Windows user's separate pgAdmin profile. No attempt was made to guess or reset a password.
+- `C:\Program Files\PostgreSQL\18\installation_summary.log` confirms the installation directory, data directory, service name, and bootstrap superuser name `postgres`. It did not provide a usable administrator credential. Passwords/secrets were not output.
+- A Windows service metadata query through CIM was denied by the sandbox; `sc.exe qc` provided the service path/account without changing service settings.
+
+### Backup capability assessment (no backup performed)
+
+- PostgreSQL `pg_dump` 18.7 is installed.
+- Read-only grants show the application role can connect to `smartcourier`, has `USAGE` on `public`, has SELECT on all 8 application tables and both sequences, and there are no row-level-security tables. This indicates a database-level logical dump should be possible using the current connection without granting privileges.
+- No `pg_dump` was run and no backup file was created. A per-database dump would not include cluster-global role credentials/definitions. Backup destination and retention still need an approved secure location.
+
+### Recovery recommendation and constraints
+
+- First ask the person who installed PostgreSQL or a Windows/PostgreSQL administrator to use the existing `postgres` administrator account and provision the isolated `smartcourier_qa` database plus a least-privilege QA login. No development DB change is required for this.
+- If that administrator cannot recover the existing credential, the supported fallback is a planned, local-only password recovery performed by a Windows administrator. It may require a temporary local authentication-rule change and PostgreSQL service restart, followed immediately by restoring SCRAM authentication and verifying it. This is only a recommendation for a later, separately approved operation; no recovery step was performed here.
+- No password, HBA setting, service state, role, database, or project file other than this appended checkpoint section was changed. No database backup was performed.
+
+## AB. Delivery workflow and Driver Management fixes (2026-12-14)
+
+### Implemented
+
+- Added a shared delivery workflow definition: `Pending → In Transit → Out for Delivery → Delivered`; a failed attempt may be recorded only from `Out for Delivery`. A Failed parcel cannot be reopened through an ordinary status edit. An explicit redelivery endpoint starts a new attempt at `In Transit` and retains the prior event history and failure fields.
+- Backend parcel edits and Driver status updates now reject skipped/backward transitions; repeated status values do not create another status event. New parcels and manifest imports continue to begin at Pending.
+- Driver Portal actions now match the workflow: start delivery only from In Transit, mark delivered or record failure only from Out for Delivery, and explicitly start redelivery from Failed. Admin parcel and driver-task controls use the same next-stage rules. In Transit has its own consistent status label/style and is included in the report status chart.
+- Customer tracking now displays the separate In Transit and Out for Delivery milestones. Failed is shown in place of Delivered when current. The public allowlist can show the latest customer-safe failure reason/note/date after a redelivery has begun; private internal failure notes remain excluded.
+- Missing local demo history now infers the In Transit milestone before Out for Delivery/terminal states without inventing timestamps. Existing saved history and database sequences were not rewritten. Driver creation/edit API validation requires a name and phone; phone format is validated.
+- Added the additive `005_delivery_workflow.sql` migration for the In Transit enum value. It has **not** been applied to the development database. Apply it through the approved migration process before testing or writing the new enum value.
+
+### Files changed for this task
+
+- Modified: `dashboard.js`, `driver.js`, `customer-tracking.js`, `customer-tracking.css`, `style.css`, `index.html`, `server/routes/api.js`, `SERVER_README.md`, and `test/history-provenance.test.js`.
+- Added: `server/lib/delivery-workflow.js`, `server/db/migrations/005_delivery_workflow.sql`, and `server/test/delivery-workflow.test.js`.
+- Updated stale assertions in `server/test/phase-driver-portal.test.js` to assert the new required workflow. Other uncommitted files from prior work were preserved.
+
+### Verification
+
+| Check | Status | Result |
+|---|---|---|
+| `npm.cmd test` | PASS | 64/64 automated tests passed, including workflow transitions, explicit redelivery, failure gating, customer-safe failure projection, inferred history, and driver role behavior. |
+| JavaScript syntax checks | PASS | `dashboard.js`, `driver.js`, `customer-tracking.js`, `server/routes/api.js`, `server/lib/delivery-workflow.js`, and modified/new workflow tests passed `node --check`. |
+| `git diff --check` | PASS | No whitespace errors; Git emitted only existing LF/CRLF normalization notices. |
+| Existing DB migration/data checks | NOT TESTED | No migration was run and no database records were changed. The isolated QA database is still unavailable. |
+| Browser UI and end-to-end status workflows | NOT TESTED | Requires browser acceptance and a dedicated QA database; local visual assets are also still blocked as noted above. |
+
+### Existing-data limitation and next steps
+
+- Read-only inspection found legacy histories with repeated or out-of-order statuses. They were left unchanged because the correct event sequence/timestamps cannot be reliably inferred. New API writes are constrained; historical audit/correction remains a separate review.
+- The development database still has the old enum until migration 005 is applied. Do not exercise writes that use `In Transit` before the migration succeeds.
+- Next: provision/authorize isolated `smartcourier_qa`; apply migrations there; test the full admin/driver/customer journey with uniquely tagged QA records and cleanup checks; then perform browser acceptance at the required viewport sizes. Keep prior phases unaccepted until those checks pass.
+
+## AC. Admin load error and migration 005 (2026-12-15)
+
+- Cause verified: Admin bootstrap uses `Promise.all()` to load parcels/drivers/ratings/notifications. The driver query filtered the PostgreSQL `parcel_status` enum against `In Transit`; the enum did not contain that label. PostgreSQL SQLSTATE `22P02` was translated by the API error handler to HTTP 400 `INVALID_DATA` / “One or more values are invalid.” The failed request caused the frontend toast “Could not load server data”.
+- Read-only authorization check confirmed the existing configured role `smartcourier_app` owns `parcel_status` and can act as its owner. No administrator password was needed; no credential was printed.
+- Applied only `server/db/migrations/005_delivery_workflow.sql` in a transaction and recorded `005_delivery_workflow.sql` in `schema_migrations`. Did not run the general migration script. No parcel, driver, history, rating, or other application records were updated/deleted.
+- Verification: PostgreSQL enum now returns `Pending`, `In Transit`, `Out for Delivery`, `Delivered`, `Failed`; the exact `status='In Transit'` aggregate query succeeds; `/api/health` returned HTTP 200 with database connected.
+- Browser Admin login/reload was not performed in this check, so visual/user-session confirmation remains unverified. Next: refresh `/admin`, sign in, confirm the server-data toast is gone and sections load. If the same error remains, capture the failing `/api/*` response in DevTools Network; do not rerun migrations blindly.
+
+## AD. PostgreSQL schema-drift guard (2026-12-15)
+
+- Added a read-only readiness preflight to `/api/health`: it compares project migration filenames with `schema_migrations`, then checks required parcel enum statuses. A pending migration or missing status returns HTTP 503 with code `SCHEMA_MIGRATION_REQUIRED` and the missing migration/status names. It never applies SQL or modifies records.
+- Admin `loadBackendData()` now checks `/api/health` before requesting its five data endpoints. If a database is behind, the UI receives a direct migration-readiness explanation instead of a misleading data-validation message.
+- The API error handler also maps PostgreSQL `22P02` specifically for `parcel_status` mismatches to a safe, actionable 503; other `22P02` input errors remain ordinary 400 validation errors.
+- Added schema-readiness tests for missing enum labels, pending-migration checks, and error classification.
+- Verification: `npm.cmd test` PASS (68/68); JavaScript syntax checks PASS; `git diff --check` PASS. Started a temporary local server on free port 3001, verified `/api/health` returned HTTP 200 with database connected, migrations current, and all five statuses, then stopped only that test process. The pre-existing server on port 3000 was not stopped or changed. No browser login was performed and no application rows were changed.
+- The fix is now guarded in both code and database workflow: migrations remain explicit and must be applied before deploying code that depends on them; stale databases are diagnosed before Admin data loading. Database providers do not eliminate this requirement.
+
+## AE. Admin parcel workflow and driver profile refinement (2026-12-16)
+
+### Implemented
+
+- Removed the non-functional topbar date/demo/avatar items, redundant Dashboard “View All Parcels” and quick-action buttons, and the internal Admin Customer Tracking module. Public tracking remains available through `/track/<token>` links.
+- Parcel Tracking IDs are generated by the API for manual creation and by the manifest preview/import flow when omitted. Parcel creation requires recipient name, phone, and delivery address; email is optional. New records start Pending. ETA stays optional because reports use it as a scheduled estimate, distinct from the verified actual delivery timestamp.
+- Parcel Management treats status and assignment as read-only; assignment changes belong in Dispatcher, and delivery status is advanced by the Driver Portal. The edit form disables driver selection and no longer submits `driverId`. The parcel list keeps only direct new-tab tracking, edit, and delete actions; unassigned parcels are labeled with an icon and text.
+- Dispatcher displays assignment controls under Assigned Driver. Delivery Status is read-only; Failed rows provide a dialog with structured reason, attempt time, and any proof files, without exposing the private internal note.
+- Driver profiles support name, phone, optional email, required address, and optional JPEG/PNG/WebP portrait. Driver detail shows personal information, actual workload/status counts, ratings and reviews, plus a read-only assigned-parcels list. Status updates remain in the Driver Portal.
+- Applied only additive migration `006_contact_and_driver_profiles.sql` to the verified development database `smartcourier` as `smartcourier_app`. It adds nullable fields and constraints for recipient email and driver email/address/portrait. Existing rows were not updated or deleted; legacy driver addresses remain NULL until edited. The migration and added columns were verified afterward.
+
+### Files changed for this task
+
+- Modified: `index.html`, `dashboard.js`, `style.css`, `server/routes/api.js`, `server/test/delivery-workflow.test.js`, `server/test/phase-def-operations.test.js`, `server/test/phase-g-integration.test.js`, `test/history-provenance.test.js`, `SERVER_README.md`, and this progress file.
+- Added: `server/db/migrations/006_contact_and_driver_profiles.sql` and `server/test/admin-profile-enhancements.test.js`.
+- Other previously modified or untracked project files were preserved and not reverted.
+
+### Verification
+
+| Check | Status | Result |
+|---|---|---|
+| `npm.cmd test` | PASS | 75/75 tests passed after updating the public tracking projection assertion. |
+| JavaScript syntax | PASS | `node --check` passed for 15 application/test JavaScript files. |
+| `git diff --check` | PASS | No whitespace errors; Git only reported line-ending normalization notices. |
+| Migration 006 | PASS | Applied transactionally after verifying database `smartcourier`, role `smartcourier_app`, migration 005 present, migration 006 absent, and target columns absent. Post-check confirmed all five new columns and recorded migration. No parcel, driver, rating, or proof rows were changed. |
+| Browser visual/responsive review | NOT TESTED | No browser was launched during this implementation. |
+| Parcel and driver write-flow acceptance | NOT TESTED | Automated tests cover logic/source contracts; no write workflow was executed against the development DB. Use an isolated QA database for write acceptance. |
+
+### Remaining checks
+
+- Open `/admin` and verify the updated screens visually at desktop, tablet, and mobile sizes; verify local browser/vendor assets before asserting visual acceptance.
+- Verify create/edit/delete, Dispatcher assignment, Driver profile/photo upload, failure proof preview, and Dashboard/report consistency in a disposable QA database. Do not use the two existing development parcels as test records.
+- Existing drivers have no backfilled addresses or portraits; update each profile only when those real details are available.
