@@ -293,9 +293,11 @@
                             <input type="text"
                                    class="form-control"
                                    id="customerName"
+                                   autocomplete="name"
                                    placeholder="Enter recipient name"
                                    maxlength="100"
-                                   required>
+                                   required aria-describedby="customerNameHelp">
+                            <small class="form-help" id="customerNameHelp">Use letters only; spaces, hyphens, and apostrophes may separate name parts.</small>
                         </div>
 
 
@@ -304,9 +306,14 @@
                             <input type="tel"
                                    class="form-control"
                                    id="customerPhone"
-                                   placeholder="Demo phone number"
-                                   maxlength="30"
-                                   required>
+                                   inputmode="numeric"
+                                   autocomplete="tel"
+                                   pattern="010-[0-9]{4}-[0-9]{4}"
+                                   title="Use the Korean mobile format 010-1234-5678."
+                                   placeholder="010-1234-5678"
+                                   maxlength="13"
+                                   required aria-describedby="customerPhoneHelp">
+                            <small class="form-help" id="customerPhoneHelp">Enter 010-XXXX-XXXX. Five identical digits in a row are not allowed.</small>
                         </div>
 
                         <div class="col-md-6">
@@ -588,13 +595,13 @@
                 <div class="col-md-6">
                     <label class="form-label" for="driverProfileName">Driver name <span class="required-indicator" aria-hidden="true"></span></label>
                     <input class="form-control" id="driverProfileName" name="name" type="text" maxlength="100" autocomplete="name" required aria-describedby="driverNameHelp driverNameError">
-                    <small class="form-text" id="driverNameHelp">This name is used to match parcel assignments.</small>
+                    <small class="form-text" id="driverNameHelp">Use letters only; spaces, hyphens, and apostrophes may separate name parts. This name matches parcel assignments.</small>
                     <small class="driver-field-error" id="driverNameError" hidden></small>
                 </div>
                 <div class="col-md-6">
                     <label class="form-label" for="driverProfilePhone">Phone number <span class="required-indicator" aria-hidden="true"></span></label>
-                    <input class="form-control" id="driverProfilePhone" name="phone" type="tel" maxlength="30" autocomplete="tel" required aria-describedby="driverPhoneHelp driverPhoneError">
-                    <small class="form-text" id="driverPhoneHelp">A reachable phone number is required for each driver profile.</small>
+                    <input class="form-control" id="driverProfilePhone" name="phone" type="tel" inputmode="numeric" pattern="010-[0-9]{4}-[0-9]{4}" maxlength="13" autocomplete="tel" placeholder="010-1234-5678" title="Use the Korean mobile format 010-1234-5678." required aria-describedby="driverPhoneHelp driverPhoneError">
+                    <small class="form-text" id="driverPhoneHelp">Enter 11 digits in Korean mobile format. Repeating the same digit 5 times in a row is not allowed.</small>
                     <small class="driver-field-error" id="driverPhoneError" hidden></small>
                 </div>
                 <div class="col-md-6">

@@ -1106,3 +1106,39 @@ No later phase is marked complete by this audit. No commit, push, deployment, de
 - Open `/admin` and verify the updated screens visually at desktop, tablet, and mobile sizes; verify local browser/vendor assets before asserting visual acceptance.
 - Verify create/edit/delete, Dispatcher assignment, Driver profile/photo upload, failure proof preview, and Dashboard/report consistency in a disposable QA database. Do not use the two existing development parcels as test records.
 - Existing drivers have no backfilled addresses or portraits; update each profile only when those real details are available.
+
+## AF. Critical delivery workflow corrections (2026-12-16)
+
+### Confirmed before changes
+
+- WF-01 was present: the Driver Portal exposed no action for Pending parcels, and the driver transition helper allowed only In Transit → Out for Delivery and Out for Delivery → Delivered. The API's existing ownership check already restricted status updates to the signed-in driver's parcel.
+- WF-02 was partially guarded: `POST /api/parcels` rejected a supplied non-Pending status, but it did not ignore that client field as requested. The new parcel's `created` event also had no explicit Pending status event.
+
+### Implemented
+
+- Added Pending → In Transit to the driver-only forward transition map. The API keeps its authenticated driver role check, row lock, parcel-and-driver ownership filter, duplicate-status conflict, and one-transaction status/event/notification behavior.
+- Driver Portal now shows **Start delivery** for an assigned Pending parcel. In Transit uses **Mark Out for Delivery**, followed by the existing Delivered or Failed actions. Unassigned and other drivers cannot start the parcel through this route.
+- `POST /api/parcels` now overwrites any submitted `status` with Pending before validation and insertion. It records a separate initial status event with status Pending, while retaining the created event, notification, optional driver assignment, and tracking token behavior.
+- Added an HTTP route test harness with an isolated in-memory database adapter. It checks creation payloads with omitted, valid non-Pending, and unexpected statuses; optional assignment; auth/role/ownership; event history; duplicate status prevention; and skipped/backward transitions. No test writes to PostgreSQL.
+
+### Files changed
+
+- Modified: `driver.js`, `server/lib/delivery-workflow.js`, `server/routes/api.js`, `server/test/delivery-workflow.test.js`, `server/test/phase-driver-portal.test.js`, and this progress file.
+- Added: `server/test/delivery-workflow-api.test.js`.
+- No database migration, existing parcel/history modification, production change, deployment, or unrelated file change was made.
+
+### Verification
+
+| Check | Status | Result |
+|---|---|---|
+| `npm.cmd test` | PASS | 79/79 tests passed, including 4 isolated HTTP/API regression tests. |
+| JavaScript syntax checks | PASS | 41 JavaScript files passed `node --check`. |
+| `git diff --check` | PASS | No whitespace errors; Git reported only LF/CRLF normalization warnings. |
+| API creation status cases | PASS | Omitted, Delivered, Failed, In Transit, Out for Delivery, and unexpected status strings all returned Pending; the captured status event was Pending. |
+| Driver start authorization/transitions | PASS | Assigned driver: Pending → In Transit succeeds. Unauthenticated request: 401; non-driver role: 403; unassigned/wrong-driver parcel: 404. Duplicate and invalid transitions are rejected without additional status events. |
+| PostgreSQL-backed write tests | NOT RUN | No write tests were run against the development database. The API-level harness uses an in-memory adapter; real database integration remains for the isolated QA database. |
+| Browser interaction | NOT TESTED | The Driver Portal source and syntax were checked; no browser session was run for this change. |
+
+### Remaining limitation
+
+- The API and Driver Portal path are covered by isolated HTTP tests, but the same workflow still needs a browser test and a real PostgreSQL write test against the disposable QA database before full end-to-end acceptance.

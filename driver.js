@@ -41,7 +41,8 @@ function renderStops() {
   }
   stopsRegion.innerHTML = active.map(parcel => {
     const actions = [];
-    if (parcel.status === "In Transit") actions.push(`<button class="sc-btn sc-btn-secondary" type="button" data-driver-status="Out for Delivery" data-tracking-id="${escapeHTML(parcel.trackingId)}">Start delivery</button>`);
+    if (parcel.status === "Pending") actions.push(`<button class="sc-btn sc-btn-secondary" type="button" data-driver-status="In Transit" data-tracking-id="${escapeHTML(parcel.trackingId)}">Start delivery</button>`);
+    if (parcel.status === "In Transit") actions.push(`<button class="sc-btn sc-btn-secondary" type="button" data-driver-status="Out for Delivery" data-tracking-id="${escapeHTML(parcel.trackingId)}">Mark Out for Delivery</button>`);
     if (parcel.status === "Out for Delivery") actions.push(`<button class="sc-btn sc-btn--primary" type="button" data-driver-status="Delivered" data-tracking-id="${escapeHTML(parcel.trackingId)}">Mark delivered</button>`);
     if (parcel.status === "Out for Delivery") actions.push(`<button class="sc-btn sc-btn-secondary" type="button" data-driver-failure="${escapeHTML(parcel.trackingId)}">Record failed attempt</button>`);
     if (parcel.status === "Failed") actions.push(`<button class="sc-btn sc-btn-secondary" type="button" data-driver-redelivery="${escapeHTML(parcel.trackingId)}">Start redelivery</button>`);

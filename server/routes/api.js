@@ -372,8 +372,7 @@ router.get("/parcels", requireAuth, asyncRoute(async (req, res) => {
 }));
 
 router.post("/parcels", requireAuth, allowRoles(...operationalRoles), asyncRoute(async (req, res) => {
-  const input = parcelInput({ ...req.body, trackingId: createTrackingId() });
-  if (input.status !== "Pending") throw new HttpError(400, "New parcels must start as Pending. Record later status changes through the parcel workflow.");
+  const input = parcelInput({ ...req.body, trackingId: createTrackingId(), status: "Pending" });
   const driverId = req.body.driverId == null || req.body.driverId === "" ? null : text(req.body.driverId, "driverId", { max: 100 });
   const client = await pool.connect();
   try {
@@ -382,6 +381,7 @@ router.post("/parcels", requireAuth, allowRoles(...operationalRoles), asyncRoute
     if (driverId && !driver.rowCount) throw new HttpError(400, "Select an existing driver.");
     const created = await client.query("INSERT INTO parcels(tracking_id,recipient,phone,recipient_email,destination,status,driver_id,customer_user_id,public_tracking_token,estimated_delivery_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *", [input.tracking_id, input.recipient, input.phone, input.recipient_email || null, input.destination, input.status, driverId, input.customer_user_id || null, createPublicTrackingToken(), input.estimated_delivery_at || null]);
     const createdEventId = await addEvent(client, { parcelId: input.tracking_id, type: "created", description: "Parcel registered", userId: req.user.id });
+    await addEvent(client, { parcelId: input.tracking_id, type: "status", status: "Pending", description: "Pending", userId: req.user.id });
     await addSimulatedNotification(client, { parcelId: input.tracking_id, eventId: createdEventId, eventType: "created", recipient: input.phone });
     if (driverId) await addEvent(client, { parcelId: input.tracking_id, type: "assignment", driverName: driver.rows[0].name, description: `Assigned to ${driver.rows[0].name}`, userId: req.user.id });
     await client.query("COMMIT");

@@ -8,6 +8,7 @@ const api = require("../routes/api");
 const root = path.join(__dirname, "../..");
 const serverSource = fs.readFileSync(path.join(root, "server/index.js"), "utf8");
 const apiSource = fs.readFileSync(path.join(root, "server/routes/api.js"), "utf8");
+const workflowSource = fs.readFileSync(path.join(root, "server/lib/delivery-workflow.js"), "utf8");
 const driverSource = fs.readFileSync(path.join(root, "driver.js"), "utf8");
 const driverHtml = fs.readFileSync(path.join(root, "driver.html"), "utf8");
 const driverLoginSource = fs.readFileSync(path.join(root, "driver-login.js"), "utf8");
@@ -48,6 +49,8 @@ test("Driver status API permits only the forward delivery stages and enforces pa
   assert.match(apiSource, /router\.patch\("\/driver\/parcels\/:trackingId\/status", requireAuth, allowRoles\("driver"\)/);
   assert.match(apiSource, /WHERE tracking_id=\$1 AND driver_id=\$2 FOR UPDATE/);
   assert.match(apiSource, /canDriverTransition\(current\.rows\[0\]\.status, status\)/);
+  assert.match(driverSource, /parcel\.status === "Pending"\).*data-driver-status="In Transit"/);
+  assert.match(workflowSource, /Pending: \["In Transit"\]/);
   assert.match(apiSource, /router\.post\("\/parcels\/:trackingId\/redelivery"/);
   assert.match(driverSource, /\/api\/driver\/parcels\/\$\{encodeURIComponent\(statusButton\.dataset\.trackingId\)\}\/status/);
   assert.match(driverSource, /data-driver-redelivery/);

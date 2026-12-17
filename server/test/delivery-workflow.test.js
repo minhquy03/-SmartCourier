@@ -24,8 +24,10 @@ test("delivery workflow accepts only consecutive forward transitions", () => {
 });
 
 test("driver transitions cannot skip dispatch or reopen a failed parcel directly", () => {
+  assert.equal(canDriverTransition("Pending", "In Transit"), true);
   assert.equal(canDriverTransition("In Transit", "Out for Delivery"), true);
   assert.equal(canDriverTransition("Out for Delivery", "Delivered"), true);
+  assert.equal(canDriverTransition("Pending", "Delivered"), false);
   assert.equal(canDriverTransition("Pending", "Out for Delivery"), false);
   assert.equal(canDriverTransition("Failed", "Out for Delivery"), false);
   assert.match(apiSource, /router\.post\("\/parcels\/:trackingId\/redelivery"[\s\S]*?status !== "Failed"[\s\S]*?status='In Transit'/);
@@ -44,6 +46,8 @@ test("admin controls and driver actions reflect the same status sequence", () =>
   assert.match(apiSource, /Object\.hasOwn\(req\.body, "status"\)\) throw new HttpError\(403, "Delivery status is updated by the assigned driver in the Driver Portal/);
   assert.match(apiSource, /router\.patch\("\/driver\/parcels\/:trackingId\/status"/);
   assert.match(driverSource, /if \(parcel\.status === "In Transit"\).*data-driver-status="Out for Delivery"/);
+  assert.match(driverSource, /if \(parcel\.status === "Pending"\).*data-driver-status="In Transit"[^>]*>Start delivery/);
+  assert.match(driverSource, /if \(parcel\.status === "In Transit"\).*data-driver-status="Out for Delivery"[^>]*>Mark Out for Delivery/);
   assert.match(driverSource, /if \(parcel\.status === "Out for Delivery"\).*data-driver-status="Delivered"/);
   assert.match(driverSource, /data-driver-failure/);
   assert.match(adminSource, /data-view-failure=/);

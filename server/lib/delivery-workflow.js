@@ -15,6 +15,7 @@ const ADMIN_TRANSITIONS = Object.freeze({
 });
 
 const DRIVER_TRANSITIONS = Object.freeze({
+  Pending: ["In Transit"],
   "In Transit": ["Out for Delivery"],
   "Out for Delivery": ["Delivered"]
 });

@@ -57,6 +57,7 @@ let storageAvailable = true;
 let storageIssue = "";
 let persistenceWarningShown = false;
 let parcels = backendApiEnabled ? [] : defaultParcels;
+let editingParcelId = null;
 
 function isValidParcelList(value) {
     return Array.isArray(value) && value.every(parcel =>
@@ -842,19 +843,51 @@ function openParcelEditor(parcel) {
     document.getElementById("customerName").focus({ preventScroll: true });
 }
 
+const personNamePattern = /^[\p{L}\p{M}]+(?:[ '-][\p{L}\p{M}]+)*$/u;
+
+function isValidKoreanMobilePhone(value) {
+    const digits = value.replace(/\D/g, "");
+    return /^010\d{8}$/.test(digits) && !/(\d)\1{4,}/.test(digits);
+}
+
+function formatKoreanMobilePhone(value) {
+    const digits = value.replace(/\D/g, "").slice(0, 11);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 7) return digits.slice(0, 3) + "-" + digits.slice(3);
+    return digits.slice(0, 3) + "-" + digits.slice(3, 7) + "-" + digits.slice(7);
+}
+
 function validateParcelForm({ customer, phone, email, destination, driver }, currentId = null) {
     const customerInput = document.getElementById("customerName");
     const phoneInput = document.getElementById("customerPhone");
     const emailInput = document.getElementById("customerEmail");
     const destinationInput = document.getElementById("destination");
-    customerInput.setCustomValidity(customer ? "" : "Enter the recipient name.");
-    phoneInput.setCustomValidity(phone ? "" : "Enter a phone number.");
-    emailInput.setCustomValidity(!email || emailInput.validity.valid ? "" : "Enter a valid email address.");
-    destinationInput.setCustomValidity(destination ? "" : "Enter a destination.");
+    const destinationPattern = /^(?=.*[\p{L}\p{M}])[\p{L}\p{M}\p{N}\s.,#\/'()&:+-]+$/u;
+    const existingParcel = currentId ? parcels.find(parcel => parcel.id === currentId) : null;
+    const phoneUnchanged = existingParcel && existingParcel.phone === phone;
 
-    if (!document.getElementById("parcelForm").reportValidity()) {
-        return false;
-    }
+    const nameMessage = !customer
+        ? "Enter the recipient name."
+        : !personNamePattern.test(customer)
+            ? "Use letters only, with spaces, hyphens, or apostrophes between name parts."
+            : "";
+    const phoneMessage = !phone
+        ? "Enter a phone number."
+        : (!isValidKoreanMobilePhone(phone) && !phoneUnchanged)
+            ? "Enter an 11-digit Korean mobile number in 010-1234-5678 format. Five identical digits in a row are not allowed."
+            : "";
+    const destinationMessage = !destination
+        ? "Enter a delivery address."
+        : !destinationPattern.test(destination)
+            ? "Enter an address using letters and ordinary address characters. House numbers are allowed."
+            : "";
+
+    customerInput.setCustomValidity(nameMessage);
+    phoneInput.setCustomValidity(phoneMessage);
+    emailInput.setCustomValidity(!email || emailInput.validity.valid ? "" : "Enter a valid email address.");
+    destinationInput.setCustomValidity(destinationMessage);
+
+    if (!document.getElementById("parcelForm").reportValidity()) return false;
 
     const allowedDrivers = Array.from(document.getElementById("driverName").options, option => option.value);
     if (!allowedDrivers.includes(driver)) {
@@ -864,6 +897,37 @@ function validateParcelForm({ customer, phone, email, destination, driver }, cur
     return true;
 }
 
+function bindPersonNameInput(input) {
+    input.addEventListener("input", () => {
+        const cursor = input.selectionStart ?? input.value.length;
+        const allowedBeforeCursor = input.value.slice(0, cursor).replace(/[^\p{L}\p{M} '-]/gu, "").length;
+        input.value = input.value.replace(/[^\p{L}\p{M} '-]/gu, "");
+        input.setSelectionRange(allowedBeforeCursor, allowedBeforeCursor);
+        input.setCustomValidity("");
+    });
+}
+
+function bindKoreanPhoneInput(input) {
+    input.addEventListener("input", () => {
+        const digitsBeforeCursor = input.value.slice(0, input.selectionStart ?? input.value.length).replace(/\D/g, "").length;
+        input.value = formatKoreanMobilePhone(input.value);
+        let cursor = 0;
+        let digitCount = 0;
+        while (cursor < input.value.length && digitCount < digitsBeforeCursor) {
+            if (/\d/.test(input.value[cursor])) digitCount++;
+            cursor++;
+        }
+        input.setSelectionRange(cursor, cursor);
+        input.setCustomValidity("");
+    });
+}
+
+["customerName", "driverProfileName"].forEach(id => bindPersonNameInput(document.getElementById(id)));
+["customerPhone", "driverProfilePhone"].forEach(id => bindKoreanPhoneInput(document.getElementById(id)));
+
+document.querySelectorAll("#customerEmail, #destination").forEach(input => {
+    input.addEventListener("input", () => input.setCustomValidity(""));
+});
 document.getElementById("parcelForm").addEventListener(
     "submit",
     async function(event) {
@@ -1877,9 +1941,13 @@ document.getElementById("driverForm").addEventListener("submit", async function(
         driver.name.toLocaleLowerCase() === name.toLocaleLowerCase() && driver.name !== editingDriverName
     );
 
+    const validName = personNamePattern.test(name);
     if (!name) showDriverFieldError(nameInput, nameError, "Enter a driver name.");
+    else if (!validName) showDriverFieldError(nameInput, nameError, "Use letters only, with spaces, hyphens, or apostrophes between name parts.");
     else if (duplicate) showDriverFieldError(nameInput, nameError, "A driver with this name already exists.");
-    const validPhone = /^(?=.*\d)[+0-9().\-\s]{7,30}$/.test(phone);
+    const currentDriver = drivers.find(driver => driver.name === editingDriverName);
+    const phoneUnchanged = currentDriver && currentDriver.phone === phone;
+    const validPhone = isValidKoreanMobilePhone(phone) || phoneUnchanged;
     const normalizePhone = value => value.replace(/[^0-9+]/g, "");
     const duplicatePhone = drivers.find(driver => normalizePhone(driver.phone || "") === normalizePhone(phone) && driver.name !== editingDriverName);
     if (!phone) showDriverFieldError(phoneInput, phoneError, "Enter the driver's phone number.");
@@ -1893,7 +1961,7 @@ document.getElementById("driverForm").addEventListener("submit", async function(
         showToast("Choose a JPEG, PNG, or WebP portrait no larger than 2 MB.", "warning");
         return;
     }
-    if (!name || duplicate || !validPhone || duplicatePhone || !address || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+    if (!name || !validName || duplicate || !validPhone || duplicatePhone || !address || (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
         const formError = document.getElementById("driverFormError");
         formError.textContent = "Fix the highlighted fields, then save again.";
         formError.hidden = false;
