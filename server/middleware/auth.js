@@ -29,7 +29,11 @@ function isSameOriginRequest(req) {
   const host = req.get("host");
   if (!origin || !host) return false;
   try {
-    return new URL(origin).origin === `${req.protocol}://${host}`;
+    const parsedOrigin = new URL(origin);
+    // Render terminates HTTPS before forwarding the request to Express, so
+    // req.protocol can be "http" even when the browser origin is HTTPS.
+    const expectedProtocol = process.env.NODE_ENV === "production" ? "https:" : `${req.protocol}:`;
+    return parsedOrigin.protocol === expectedProtocol && parsedOrigin.host.toLowerCase() === host.toLowerCase();
   } catch {
     return false;
   }
