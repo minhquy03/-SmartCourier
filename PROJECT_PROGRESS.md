@@ -1,5 +1,18 @@
 # SmartCourier Project Progress
 
+## Latest Deployment Checkpoint — 2026-12-17
+
+- **Render deployment:** LIVE. Existing Render web service `-SmartCourier` was adopted; no duplicate web service was created. Public URL: `https://smartcourier-blhl.onrender.com`; Admin login: `https://smartcourier-blhl.onrender.com/admin/login`.
+- **Database:** A new, blank Render PostgreSQL 18 database `smartcourier-demo-db` was created on the Free plan in Oregon. It is separate from the local/development database, has an empty external IP allowlist, and no local user data was copied. Free database expiration is 2027-01-16; Render's Free database is 1 GB, has no managed backups, and expires after 30 days.
+- **Schema setup:** Startup logs verify migrations `001_initial_schema.sql` through `006_contact_and_driver_profiles.sql` were applied. `/api/health` is configured as the Render health check; the service reached `live` after the migrations and database connection succeeded.
+- **Initial Admin:** `admin@smartcourier-demo.local` was created and the password was hashed before storage. Render generated `ADMIN_PASSWORD`; retrieve it from the `-SmartCourier` service's Environment page in the Render Dashboard. Do not paste or commit it. No Admin password is recorded here.
+- **Deployment configuration:** `render.yaml` links the service to the new database through Render's internal connection, uses `npm ci --omit=dev`, runs the idempotent migrations and initial Admin setup, then starts Express. `server/scripts/create-admin.js` now skips setup safely once an Admin already exists, so service restarts do not attempt duplicate creation. The generated `JWT_SECRET` remains in Render environment variables.
+- **Git:** Commit `6d88884` (`Add free Render demo deployment config`) was pushed to `main`; the configuration branch `codex/render-free-demo` also exists. The existing local working tree was clean immediately after pushing.
+- **Checks:** `npm.cmd test` — PASS, 79/79. `node --check server/scripts/create-admin.js` — PASS. `git diff --check` — PASS. Render deployment `dep-dchus9avcj2c73damlj0` — LIVE on commit `6d88884`; logs show all six migrations already applied on restart and Admin setup skipped safely.
+- **Not verified:** Full browser acceptance, login form behavior, module workflows, responsive layouts, browser console, and network requests were not tested. Outbound HTTP checks from this Codex environment failed with `EACCES`; no browser/security restriction was bypassed. Render's own live status and configured database health check are the deployment evidence, not a substitute for browser acceptance.
+- **Demo limitations:** The free web service can sleep after inactivity and take about a minute to wake. The free database can expire and data may be deleted after the grace period; create an export/backup before important demonstrations. Real SMS/email delivery remains unconfigured; app notifications are simulated.
+- **Next steps:** Open the Admin login URL above, reveal `ADMIN_PASSWORD` in Render Dashboard → `-SmartCourier` → Environment, and sign in using `admin@smartcourier-demo.local`. Then perform manual browser acceptance and save a database export before relying on demo data.
+
 ## A. Project Overview
 
 - **Project:** SmartCourier delivery management prototype
